@@ -1,9 +1,21 @@
 import type { AsyncSeriesBailHook } from '../../tapable/index';
 import type { DocumentOptions, WindowOptions } from '../../Def';
 
-export interface NodeShadow<T> {
+export interface NodeShadow<T extends object> {
     get node(): T;
-    get shadow(): Record<PropertyKey, unknown>;
+    /**
+     * Read-only view of the shadowing environment.
+     */
+    get shadow(): Readonly<Record<PropertyKey, unknown>>;
+    /**
+     * Define the enumerable entries of `env` onto the node, skipping keys that
+     * already exist there. Returns the keys that were actually applied.
+     */
+    applyEnvironment(env: Record<PropertyKey, unknown>): PropertyKey[];
+    /**
+     * Remove previously applied keys from the node.
+     */
+    revertEnvironment(keys: readonly PropertyKey[]): void;
     onLoading(): void;
     onLoad(): void;
     onDestroy(): void;

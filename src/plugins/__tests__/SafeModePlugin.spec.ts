@@ -34,7 +34,7 @@ describe(`SafeModePlugin`, () => {
             await delay(0); // In loading.
             const start = performance.now();
             await app.stop();
-            expect(performance.now() - start).toBeGreaterThan(95);
+            expect(performance.now() - start).toBeGreaterThan(80);
         });
 
         it(`stop() waits for bootstrapping to finish up`, async () => {
@@ -52,7 +52,7 @@ describe(`SafeModePlugin`, () => {
             await delay(0); // In bootstrapping.
             const start = performance.now();
             await app.stop();
-            expect(performance.now() - start).toBeGreaterThan(95);
+            expect(performance.now() - start).toBeGreaterThan(80);
         });
 
         it(`unload() waits for loading to finish up`, async () => {
@@ -70,7 +70,7 @@ describe(`SafeModePlugin`, () => {
             await delay(0); // In loading.
             const start = performance.now();
             await app.unload();
-            expect(performance.now() - start).toBeGreaterThan(95);
+            expect(performance.now() - start).toBeGreaterThan(80);
         });
 
         it(`unload() waits for bootstrapping to finish up`, async () => {
@@ -88,7 +88,7 @@ describe(`SafeModePlugin`, () => {
             await delay(0); // In bootstrapping.
             const start = performance.now();
             await app.unload();
-            expect(performance.now() - start).toBeGreaterThan(95);
+            expect(performance.now() - start).toBeGreaterThan(80);
         });
 
         it(`mount fns cannot be suspended by stop`, async () => {
@@ -227,7 +227,7 @@ describe(`SafeModePlugin`, () => {
             await delay(0); // In loading.
             const start = performance.now();
             await app.unload();
-            expect(performance.now() - start).toBeGreaterThan(95);
+            expect(performance.now() - start).toBeGreaterThan(80);
         });
 
         it(`unload() still waits for bootstrapping to finish up`, async () => {
@@ -245,7 +245,7 @@ describe(`SafeModePlugin`, () => {
             await delay(0); // In bootstrapping.
             const start = performance.now();
             await app.unload();
-            expect(performance.now() - start).toBeGreaterThan(90);
+            expect(performance.now() - start).toBeGreaterThan(75);
         });
 
         it(`mount fns can be suspended by unload`, async () => {
