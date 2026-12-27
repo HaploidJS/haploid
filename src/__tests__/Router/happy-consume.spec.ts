@@ -6,7 +6,9 @@ describe(`happy-consume`, () => {
     const router = getUniversalRouter();
 
     beforeEach(() => {
-        navigateToUrl('/');
+        // Reset the jsdom URL quietly; navigateToUrl('/') would assign an empty
+        // hash and leave the URL as '/#' for the next case.
+        window.history.replaceState(null, '', '/');
         return delay(0);
     });
 

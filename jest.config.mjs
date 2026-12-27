@@ -34,7 +34,9 @@ const exports = {
         ...pathsToModuleNameMapper(compilerOptions.paths, { prefix: '<rootDir>/' }),
     },
     setupFiles: ['<rootDir>/spec/test-setup.ts'],
-    testPathIgnorePatterns: [],
+    testMatch: ['<rootDir>/src/**/__tests__/**/*.spec.ts'],
+    // Cypress specs run under the Cypress runner, and helper modules are not suites.
+    testPathIgnorePatterns: ['/node_modules/', '<rootDir>/cypress/', '__tests__/utils\\.ts$'],
 };
 
 export default exports;

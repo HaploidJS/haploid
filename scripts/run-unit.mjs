@@ -7,17 +7,20 @@ import { execa } from 'execa';
 
 const __dirname = path.dirname(url.fileURLToPath(import.meta.url));
 
-const specFiles = process.argv.slice(2);
+const specFiles = process.argv.slice(2).filter(arg => !arg.startsWith('--'));
 
 let singletonTest = false;
 
 if (!specFiles.length) {
-    specFiles.push('./src/.*/__tests__/.*.spec.ts');
+    // Covers both src/__tests__/** and nested src/<area>/__tests__/**.
+    specFiles.push('src/.*__tests__/.*\\.spec\\.ts');
 } else {
     singletonTest = true;
 }
 
 const retryCache = new Map();
+
+const noBail = process.argv.includes('--no-bail');
 
 const server = http.createServer(async (request, response) => {
     const url = new URL(request.url, `http://${request.headers.host}`);
@@ -140,7 +143,14 @@ server.listen(10810, () => {
 
     const pro = execa(
         'npx',
-        ['jest', '-i', singletonTest ? '' : '--collectCoverage', '--bail', '--verbose', ...specFiles].filter(Boolean),
+        [
+            'jest',
+            '-i',
+            singletonTest ? '' : '--collectCoverage',
+            noBail ? '' : '--bail',
+            '--verbose',
+            ...specFiles,
+        ].filter(Boolean),
         {
             stdio: 'inherit',
         }
