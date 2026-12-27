@@ -61,7 +61,7 @@
     "@babel/eslint-parser": "^7.23.3",
     "@babel/plugin-transform-runtime": "^7.23.4",
     "@babel/plugin-transform-typescript": "^7.23.4",
-    "@babel/preset-env": "^7.23.3",
+    "@babel/preset-env": "^8.1.5",
     "@babel/preset-typescript": "^7.23.3",
     "@babel/runtime": "^7.29.20",
     "@commitlint/cli": "^19.8.0",
