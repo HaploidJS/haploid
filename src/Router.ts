@@ -2,66 +2,39 @@ import EventEmitter from 'eventemitter3';
 
 import { __HAPLOID_ROUTER__, HAPLOID_ROUTER_VERSION, UNDER_TEST } from './constant';
 
-import { OneVoteVeto, OneVoteVetoController } from './utils/OneVoteVeto';
 import { ProtectedEventEmitter } from './utils/ProtectedEventEmitter';
 import { createUniversalFactory } from './utils/createUniversalFactory';
-import { Counter, CounterController } from './utils/Counter';
-import { MinesweeperQueue } from './MinesweeperQueue';
+import { OneVoteVeto } from './utils/OneVoteVeto';
+import { Counter } from './utils/Counter';
 import { DeadLoopDetector } from './utils/DeadLoopDetector';
 import { navigateToUrl } from './utils/navigateToUrl';
 import { Debugger } from './utils/Debugger';
 
-type HistoryPushOrReplace = typeof history.pushState | typeof history.replaceState;
-
-interface CancelableEventRecord {
-    event: HashChangeEvent | PopStateEvent;
-    isCanceled?: boolean;
-}
-
-export interface RouterNavigation extends Partial<CancelableEventRecord> {
-    newUrl: string;
-    newState: unknown;
-    oldUrl: string;
-    oldState: unknown;
-}
-
-export type RerouteConsumer = {
-    accept(descriptor: RerouteDescriptor): Promise<unknown>;
-};
-
-export class RerouteDescriptor {
-    public navigation: RouterNavigation;
-    public cancelOneVoteVeto: OneVoteVetoController<string>;
-    public domReadyCounter: CounterController;
-
-    constructor(
-        navigation: RouterNavigation,
-        cancelOneVoteVeto: OneVoteVetoController<string>,
-        domReadyCounter: CounterController
-    ) {
-        this.navigation = navigation;
-        this.cancelOneVoteVeto = cancelOneVoteVeto;
-        this.domReadyCounter = domReadyCounter;
-    }
-
-    public toString(): string {
-        return `router(${this.navigation.newUrl})`;
-    }
-}
+import { DelayedEventDispatcher } from './router/DelayedEventDispatcher';
+import { HistoryInterceptor } from './router/HistoryInterceptor';
+import { NavigationHistory } from './router/NavigationHistory';
+import { RerouteDescriptor } from './router/RerouteDescriptor';
+import type { RerouteConsumer } from './router/RerouteDescriptor';
+import type { RouterNavigation } from './router/types';
 
 const originalReplaceState = window.history.replaceState;
 const originalPushState = window.history.pushState;
 const originalAddEventListener = window.addEventListener;
 const originalRemoveEventListener = window.removeEventListener;
 
-type RouteEventName = 'popstate' | 'hashchange';
-
-const routingEventsListeningTo: RouteEventName[] = ['popstate', 'hashchange'];
+export type { RouterNavigation } from './router/types';
+export { RerouteDescriptor } from './router/RerouteDescriptor';
+export type { RerouteConsumer } from './router/RerouteDescriptor';
 
 export interface RouterEvent {
     deadloopdetect: void;
 }
 
+/**
+ * Public router facade. The routing machinery lives in `./router/*`:
+ * history patching (HistoryInterceptor), cancellable history (NavigationHistory)
+ * and deferred event dispatch (DelayedEventDispatcher).
+ */
 class Router extends Debugger implements ProtectedEventEmitter<RouterEvent> {
     static #instance: Router;
 
@@ -76,24 +49,11 @@ class Router extends Debugger implements ProtectedEventEmitter<RouterEvent> {
 
     readonly #deadLoopDetector = new DeadLoopDetector<string>();
 
-    // A history queue that trying to maintain less records.
-    // In most cases, it only contain one record, which is confirmed to be not cancelled.
-    readonly #historyQ = new MinesweeperQueue<RouterNavigation>([
-        {
-            newUrl: window.location.href,
-            newState: window.history.state,
-            oldUrl: window.location.href,
-            oldState: window.history.state,
-            isCanceled: false,
-        },
-    ]);
+    readonly #history: NavigationHistory;
 
-    readonly #eventSequence: CancelableEventRecord[] = [];
+    readonly #delayedEvents = new DelayedEventDispatcher();
 
-    readonly #capturedEventListeners: Record<RouteEventName, Array<EventListener>> = {
-        hashchange: [],
-        popstate: [],
-    };
+    readonly #interceptor: HistoryInterceptor;
 
     private constructor() {
         super();
@@ -102,7 +62,35 @@ class Router extends Debugger implements ProtectedEventEmitter<RouterEvent> {
             throw Error('Create router only once.');
         }
 
-        this.#setup();
+        this.#history = new NavigationHistory({
+            newUrl: window.location.href,
+            newState: window.history.state,
+            oldUrl: window.location.href,
+            oldState: window.history.state,
+            isCanceled: false,
+        });
+
+        this.#interceptor = new HistoryInterceptor({
+            getCurrentEntry: (): RouterNavigation => this.#history.current(),
+            smellsLikeDead: (url: string): boolean => this.#deadLoopDetector.smellsLikeDead(url),
+            onDeadLoop: (): void => this.#emit('deadloopdetect', undefined),
+            onNavigation: (navigation: RouterNavigation): void => {
+                // A new navigation is pushed, but it may be cancelled later.
+                this.#history.record(navigation);
+
+                this.debug('Received new url(%s) or state(%O).', navigation.newUrl, navigation.newState);
+
+                // Some events may be cancelled later.
+                if (navigation.event) {
+                    this.#delayedEvents.enqueue(navigation.event);
+                }
+
+                this.reroute(navigation);
+            },
+        });
+
+        this.#interceptor.install();
+        this.#delayedEvents.install();
     }
 
     public on<T extends keyof RouterEvent>(
@@ -177,7 +165,7 @@ class Router extends Debugger implements ProtectedEventEmitter<RouterEvent> {
     /**
      * Unregister a RerouteConsumer instance.
      * @param consumer The RerouteConsumer instance to be unregistered.
-     * @returns If unregistered successfully.
+     * @returns If registered successfully.
      */
     public unregisterConsumer(consumer: RerouteConsumer): boolean {
         this.debug('Call unregisterConsumer(%O).', consumer);
@@ -198,10 +186,10 @@ class Router extends Debugger implements ProtectedEventEmitter<RouterEvent> {
         const navigation: RouterNavigation = routerNavigation || {
             // Not a real navigation.
             // It cannot be cancelled because it's not in #historyQ.
-            oldState: this.#historyQ.top.newState,
-            oldUrl: this.#historyQ.top.newUrl,
-            newState: this.#historyQ.top.newState,
-            newUrl: this.#historyQ.top.newUrl,
+            oldState: this.#history.top.newState,
+            oldUrl: this.#history.top.newUrl,
+            newState: this.#history.top.newState,
+            newUrl: this.#history.top.newUrl,
         };
 
         const consumersLen = this.#rerouteConsumers.length;
@@ -232,17 +220,18 @@ class Router extends Debugger implements ProtectedEventEmitter<RouterEvent> {
 
         // Veto from any consumer makes this navigation cancelled.
         cancelOneVoteVeto.isFinalVetoed().then(vetoed => {
-            const idx = this.#eventSequence.findIndex(e => e.event === navigation.event);
             if (vetoed === true) {
                 this.#cancelNavigation(navigation);
-                if (idx >= 0) {
+
+                if (navigation.event) {
                     this.debug('Remove a vetoed event %O.', navigation.event);
-                    this.#eventSequence.splice(idx, 1); // This is not necessary, the cancelled events will not be fired anyway.
+                    this.#delayedEvents.discard(navigation.event); // This is not necessary, the cancelled events will not be fired anyway.
                 }
             } else {
                 this.#confirmNavigation(navigation);
-                if (idx >= 0) {
-                    this.#eventSequence[idx].isCanceled = false;
+
+                if (navigation.event) {
+                    this.#delayedEvents.approve(navigation.event);
                 }
 
                 const redirectUrls = vetoed;
@@ -259,7 +248,7 @@ class Router extends Debugger implements ProtectedEventEmitter<RouterEvent> {
         // DOM ready must come after all voted.
         domReadyCounter.whenReached().then(() => {
             if (navigation.event) {
-                this.#fireDelayedEventsUntil(navigation.event);
+                this.#delayedEvents.flushUntil(navigation.event);
             }
         });
     }
@@ -283,7 +272,7 @@ class Router extends Debugger implements ProtectedEventEmitter<RouterEvent> {
     }
 
     #cancelNavigation(navigation: RouterNavigation): void {
-        if (!this.#historyQ.cancelElement(navigation)) {
+        if (!this.#history.cancel(navigation)) {
             this.debug(
                 'Cannot cancelNavigation(%O), it may not exist in queue or not at the top of queue.',
                 navigation
@@ -291,15 +280,15 @@ class Router extends Debugger implements ProtectedEventEmitter<RouterEvent> {
             return;
         }
 
-        this.debug('Reroute back to %s.', this.#historyQ.top.newUrl);
+        this.debug('Reroute back to %s.', this.#history.top.newUrl);
 
         // Do NOT use history.back() cause it will make history.go() avaliable,
         // which does not match the meaning of cancalation.
         // This doesn't not trigger popstate event.
         this.originalReplace(
-            this.#historyQ.top.newState,
+            this.#history.top.newState,
             '',
-            this.#historyQ.top.newUrl.substring(location.origin.length)
+            this.#history.top.newUrl.substring(location.origin.length)
         );
 
         /* istanbul ignore if: do not enter under TEST */
@@ -315,169 +304,7 @@ class Router extends Debugger implements ProtectedEventEmitter<RouterEvent> {
     }
 
     #confirmNavigation(navigation: RouterNavigation): void {
-        this.#historyQ.confirmElement(navigation);
-    }
-
-    #setup(): void {
-        // 💡 Notice that assigning to location.hash will also fire a "popstate" event.
-        const onPopStateOrHashChange = (event: HashChangeEvent | PopStateEvent): void => {
-            this.debug('Captured onPopStateOrHashChange(%O)', event);
-
-            const oldUrl = this.#historyQ.top.newUrl;
-            const oldState = this.#historyQ.top.newState;
-            const newUrl = window.location.href;
-            const newState = window.history.state;
-
-            // This prevents from firing duplicated events.
-            if (newUrl === oldUrl && newState === oldState && event.type === this.#historyQ.top.event?.type) {
-                this.debug(
-                    'Url(%s) and state(%O) are duplicated between two %s events, ignore it.',
-                    newUrl,
-                    newState,
-                    event.type
-                );
-                return;
-            }
-
-            const navigation: RouterNavigation = {
-                newUrl,
-                newState,
-                oldUrl,
-                oldState,
-                event,
-            };
-
-            // A new navigation is pushed, but it may be cancelled later.
-            this.#historyQ.add(navigation);
-
-            this.debug('Received new url(%s) or state(%O).', newUrl, newState);
-
-            // Some events may be cancelled later.
-            this.#eventSequence.push({
-                event,
-            });
-
-            this.reroute(navigation);
-        };
-
-        // respect to single-spa
-        const patchedUpdateState = (updateState: HistoryPushOrReplace, name: string): HistoryPushOrReplace => {
-            const debug = this.debug;
-            const emit = this.#emit.bind(this);
-            const smellsLikeDead = this.#deadLoopDetector.smellsLikeDead.bind(this.#deadLoopDetector);
-            return function (
-                this: History,
-                ...args: Parameters<HistoryPushOrReplace>
-            ): ReturnType<HistoryPushOrReplace> {
-                const urlBefore = window.location.href;
-                const result = updateState.apply(this, args);
-                const urlAfter = window.location.href;
-                const stateAfter = window.history.state;
-
-                debug('Detected a %s(%s) under %s, result in %s.', name, args[2], urlBefore, urlAfter);
-
-                if (window.__HAPLOID_DISABLE_DEADLOOP_DETECT__ !== true && smellsLikeDead(urlAfter)) {
-                    console.warn(
-                        `❗️❗️❗️ A dead loop detected, this ${name}(${stateAfter}, '', '${urlAfter}') is abandoned.`
-                    );
-                    emit('deadloopdetect', undefined);
-                    return;
-                }
-
-                if (urlBefore !== urlAfter) {
-                    debug('Dispatch a popstate.');
-                    window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }));
-                } else {
-                    debug('Ignore this %s due to duplicated url %s.', name, urlAfter);
-                }
-
-                return result;
-            };
-        };
-
-        window.addEventListener('popstate', onPopStateOrHashChange);
-        window.addEventListener('hashchange', onPopStateOrHashChange);
-
-        const capturedEventListeners = this.#capturedEventListeners;
-
-        window.addEventListener = function (
-            ...args: Parameters<typeof window.addEventListener>
-        ): ReturnType<typeof window.addEventListener> {
-            const [eventName, fn] = args;
-            if (typeof fn === 'function') {
-                if (
-                    routingEventsListeningTo.includes(eventName as RouteEventName) &&
-                    !capturedEventListeners[eventName as RouteEventName].find(listener => listener === fn)
-                ) {
-                    capturedEventListeners[eventName as RouteEventName].push(fn);
-                    return;
-                }
-            }
-
-            return originalAddEventListener.apply(this, args);
-        };
-
-        window.removeEventListener = function (
-            ...args: Parameters<typeof window.removeEventListener>
-        ): ReturnType<typeof window.removeEventListener> {
-            const [eventName, fn] = args;
-            if (typeof fn === 'function') {
-                if (routingEventsListeningTo.includes(eventName as RouteEventName)) {
-                    capturedEventListeners[eventName as RouteEventName] = capturedEventListeners[
-                        eventName as RouteEventName
-                    ].filter(listener => listener !== fn);
-                    return;
-                }
-            }
-
-            return originalRemoveEventListener.apply(this, args);
-        };
-
-        window.history.pushState = patchedUpdateState(originalPushState, 'history.pushState');
-        window.history.replaceState = patchedUpdateState(originalReplaceState, 'history.replaceState');
-    }
-
-    /**
-     * Fire all delayed routing events queued until the specified one,
-     * which just triggered a DOM ready point.
-     *
-     * Worth mentioning is only the approved(not cancelled) ones will be fired,
-     * but some are still in asynchronous cancelation, may be cancelled or approved
-     * later, so we can be sure that the event parameter specifies will be fired, but
-     * not the ones before. This strategy may be challenged in the future.
-     * @param event Event before(and) this event will be fired immediately expect the uncanceled ones.
-     * @returns void
-     */
-    #fireDelayedEventsUntil(event: HashChangeEvent | PopStateEvent): void {
-        const idx = this.#eventSequence.findIndex(e => e.event === event);
-
-        // Should not happen, just in case.
-        if (idx === -1) {
-            console.warn(`Try to fire a delayed ${event.type} event not queued, this should not happen.`);
-            return;
-        }
-
-        if (this.#eventSequence[idx].isCanceled !== false) {
-            console.warn('Cannot fire a delayed event which is not approved, this should not happen.', event);
-            return;
-        }
-
-        let eventsToBeFired = this.#eventSequence.splice(0, idx + 1);
-        this.debug('Events before this one are %O, now remove the ones isCanceled !== false .', eventsToBeFired);
-        eventsToBeFired = eventsToBeFired.filter(event => event.isCanceled === false);
-        this.debug('Fire delayed events from head to %d: %O.', idx, eventsToBeFired);
-
-        for (const { event } of eventsToBeFired) {
-            const eventType = event.type as RouteEventName;
-            for (const listener of this.#capturedEventListeners[eventType]) {
-                // Do not break down.
-                try {
-                    listener(event);
-                } catch {
-                    // ignore
-                }
-            }
-        }
+        this.#history.confirm(navigation);
     }
 
     #emit<T extends keyof RouterEvent>(event: T, payload: RouterEvent[T]): void {
