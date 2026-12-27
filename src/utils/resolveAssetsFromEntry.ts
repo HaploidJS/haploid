@@ -88,8 +88,7 @@ export async function resolveAssetsFromEntry(entry: AppEntry): Promise<{
         case entryPathname.endsWith('.json'):
         case contentType.includes('application/json'): {
             const exports = (await entryResponse.json()) as
-                | Versionable<AssetsMap, 1>
-                | Versionable<{ css: string[]; js: string[]; module?: JSExportType }, 2>;
+                Versionable<AssetsMap, 1> | Versionable<{ css: string[]; js: string[]; module?: JSExportType }, 2>;
 
             debug('Detected a JSON entry %s: %O.', entry, exports);
 

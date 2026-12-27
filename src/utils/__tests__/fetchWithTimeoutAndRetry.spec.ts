@@ -10,7 +10,7 @@ describe.only('fetchWithTimeoutAndRetry', () => {
     it('still failed if retry times out', async () => {
         const retries = 2;
         const src = `//localhost:10810/fetchWithTimeoutAndRetry/retries-out.js?retry=${retries}`;
-        await expect(fetchWithTimeoutAndRetry(src, {}, 1000, retries - 1)).rejects.toThrowError();
+        await expect(fetchWithTimeoutAndRetry(src, {}, 1000, retries - 1)).rejects.toThrow();
     });
 
     it('timeout', async () => {

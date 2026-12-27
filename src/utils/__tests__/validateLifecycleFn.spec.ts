@@ -8,7 +8,7 @@ describe.only('validateLifecycleFn', () => {
                     mount: jest.fn(),
                     unmount: jest.fn(),
                 })
-            ).not.toThrowError();
+            ).not.toThrow();
         });
 
         it('bootstrap cannot be null', async () => {
@@ -18,7 +18,7 @@ describe.only('validateLifecycleFn', () => {
                     mount: jest.fn(),
                     unmount: jest.fn(),
                 })
-            ).toThrowError();
+            ).toThrow();
         });
 
         it('bootstrap cannot be empty array', async () => {
@@ -28,7 +28,7 @@ describe.only('validateLifecycleFn', () => {
                     mount: jest.fn(),
                     unmount: jest.fn(),
                 })
-            ).toThrowError();
+            ).toThrow();
         });
 
         it('bootstrap cannot be an array includes non-function', async () => {
@@ -38,7 +38,7 @@ describe.only('validateLifecycleFn', () => {
                     mount: jest.fn(),
                     unmount: jest.fn(),
                 })
-            ).toThrowError();
+            ).toThrow();
         });
     });
 
@@ -49,7 +49,7 @@ describe.only('validateLifecycleFn', () => {
                     mount: jest.fn(),
                     unmount: jest.fn(),
                 })
-            ).not.toThrowError();
+            ).not.toThrow();
         });
 
         it('update cannot be null', async () => {
@@ -59,7 +59,7 @@ describe.only('validateLifecycleFn', () => {
                     mount: jest.fn(),
                     unmount: jest.fn(),
                 })
-            ).toThrowError();
+            ).toThrow();
         });
 
         it('update cannot be empty array', async () => {
@@ -69,7 +69,7 @@ describe.only('validateLifecycleFn', () => {
                     mount: jest.fn(),
                     unmount: jest.fn(),
                 })
-            ).toThrowError();
+            ).toThrow();
         });
 
         it('update cannot be an array includes non-function', async () => {
@@ -79,7 +79,7 @@ describe.only('validateLifecycleFn', () => {
                     mount: jest.fn(),
                     unmount: jest.fn(),
                 })
-            ).toThrowError();
+            ).toThrow();
         });
     });
 
@@ -90,7 +90,7 @@ describe.only('validateLifecycleFn', () => {
                     mount: [],
                     unmount: jest.fn(),
                 })
-            ).toThrowError();
+            ).toThrow();
         });
 
         it('mount cannot be nullish', async () => {
@@ -98,14 +98,14 @@ describe.only('validateLifecycleFn', () => {
                 validateLifecycleFn({
                     unmount: jest.fn(),
                 })
-            ).toThrowError();
+            ).toThrow();
 
             expect(() =>
                 validateLifecycleFn({
                     mount: null,
                     unmount: jest.fn(),
                 })
-            ).toThrowError();
+            ).toThrow();
         });
 
         it('mount cannot be an array includes non-function', async () => {
@@ -114,7 +114,7 @@ describe.only('validateLifecycleFn', () => {
                     mount: [jest.fn(), 3],
                     unmount: jest.fn(),
                 })
-            ).toThrowError();
+            ).toThrow();
         });
     });
 
@@ -125,7 +125,7 @@ describe.only('validateLifecycleFn', () => {
                     mount: jest.fn(),
                     unmount: [],
                 })
-            ).toThrowError();
+            ).toThrow();
         });
 
         it('unmount cannot be nullish', async () => {
@@ -133,14 +133,14 @@ describe.only('validateLifecycleFn', () => {
                 validateLifecycleFn({
                     mount: jest.fn(),
                 })
-            ).toThrowError();
+            ).toThrow();
 
             expect(() =>
                 validateLifecycleFn({
                     mount: jest.fn(),
                     unmount: null,
                 })
-            ).toThrowError();
+            ).toThrow();
         });
 
         it('unmount cannot be an array includes non-function', async () => {
@@ -149,7 +149,7 @@ describe.only('validateLifecycleFn', () => {
                     mount: jest.fn(),
                     unmount: [jest.fn(), 3],
                 })
-            ).toThrowError();
+            ).toThrow();
         });
     });
 });

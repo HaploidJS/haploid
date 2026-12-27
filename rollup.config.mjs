@@ -12,7 +12,7 @@ import typescript from 'rollup-plugin-typescript2';
 import analyzer from 'rollup-plugin-analyzer';
 import json from './scripts/rollup-plugin-json.mjs';
 
-import packageJson from './package.json' assert { type: 'json' };
+import packageJson from './package.json' with { type: 'json' };
 
 const extensions = ['.js', '.ts'];
 

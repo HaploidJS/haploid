@@ -7,8 +7,9 @@ import './plugins/RetryLoadingSourceCodePlugin';
 import './plugins/SafeModePlugin';
 
 export type { App, AppAPI, AppHooks } from './App';
-export { AppState, AppEvent } from './App';
-export { LifecycleEvent, LifecycleHistory } from './Lifecycle';
+export { AppState } from './App';
+export type { AppEvent } from './App';
+export type { LifecycleEvent, LifecycleHistory } from './Lifecycle';
 export type { Lifecycle, LifecycleAPI } from './Lifecycle';
 export type {
     AppOptions,
@@ -36,11 +37,14 @@ export type { CancelationRouterNavigation, RouterAppOptions } from './RouterCont
 export { navigateToUrl } from './utils/navigateToUrl';
 export { type Transformable, normalizeTransformable } from './utils/Transformable';
 export type { AppPlugin } from './Plugin';
-export { AssetsMap, FullAssetsMap } from './AssetsMap';
-export { getUniversalDevTool, DevTool } from './DevTool';
+export type { AssetsMap, FullAssetsMap } from './AssetsMap';
+export { getUniversalDevTool } from './DevTool';
+export type { DevTool } from './DevTool';
 export { Atomic, getUniversalAtomic } from './Atomic';
-export { getUniversalRouter, Router } from './Router';
-export { getUniversalGlobalExportResolver, GlobalExportResolver } from './GlobalExportResolver';
+export { getUniversalRouter } from './Router';
+export type { Router } from './Router';
+export { getUniversalGlobalExportResolver } from './GlobalExportResolver';
+export type { GlobalExportResolver } from './GlobalExportResolver';
 
 export { registerWebComponents } from './web-components';
 export type { ParsedAppOptions, AppElement, ContainerElement } from './web-components';
