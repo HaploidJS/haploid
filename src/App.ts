@@ -2,7 +2,8 @@ import EventEmitter from 'eventemitter3';
 
 import { SyncBailHook, AsyncSeriesHook, AsyncSeriesBailHook, AsyncSeriesWaterfallHook } from './tapable/index';
 import type { AppOptions, LifecycleFns, AppTimeouts, ChromeOptions, OptionsFromResolving } from './Def';
-import { AppError, createInterruptedError } from './AppError';
+import { AppError } from './AppError';
+import { decideAfterWait, assertNotInterrupted, DirectiveName } from './AppCoordinator';
 import { getUniversalAppLoadAtomic } from './load-atomic';
 import { Lifecycle, LifecycleAPI } from './Lifecycle';
 import { ScriptNode, StyleNode } from './node/';
@@ -15,6 +16,11 @@ import { promiseIgnoreCatch } from './utils/promiseIgnoreCatch';
 import { normalizeTransformable } from './utils/Transformable';
 import { reasonableTime } from './utils/reasonableTime';
 import { Debugger } from './utils/Debugger';
+
+function toDirectiveName(directive: AppDirective): DirectiveName {
+    // AppDirective values are exactly these strings; a cast keeps this module free of a cycle.
+    return directive as unknown as DirectiveName;
+}
 
 export interface AppEvent {
     statechange: { prevState: AppState; nextState: AppState };
@@ -468,15 +474,18 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
 
         const waitToStart = (): Promise<void> => {
             // If #latestDirective is stop/unload, we must cancel starting.
-            if (this.#latestDirective === AppDirective.START || this.#latestDirective === AppDirective.UPDATE) {
+            const decision = decideAfterWait({
+                latestDirective: toDirectiveName(this.#latestDirective),
+                continueWith: ['start', 'update'],
+                subject: `${this} starting`,
+                debug: (message: string) => debug(message),
+            });
+
+            if (decision === 'reenter') {
                 return this.start();
             }
 
-            const cancelledMessage = `${this} starting cancelled by ${this.#latestDirective}.`;
-
-            debug(cancelledMessage);
-
-            throw Error(cancelledMessage);
+            throw Error(`${this} starting cancelled by ${this.#latestDirective}.`);
         };
 
         // First check #updatingPromise, if it exists, we're sure other promises never exist.
@@ -562,11 +571,12 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
 
         const processLoadingSourceCode: processStage = () => {
             // interruptable
-            if (this.#latestDirective === AppDirective.STOP || this.#latestDirective === AppDirective.UNLOAD) {
-                throw createInterruptedError(
-                    `${this} starting interrupted by ${this.#latestDirective}() before loading source code.`
-                );
-            }
+            assertNotInterrupted({
+                latestDirective: toDirectiveName(this.#latestDirective),
+                interrupts: ['stop', 'unload'],
+                stage: 'loading source code',
+                subject: `${this} starting`,
+            });
 
             debug('Now loading source code.');
 
@@ -578,11 +588,12 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
             this.#state = AppState.NOT_BOOTSTRAPPED;
 
             // interruptable
-            if (this.#latestDirective === AppDirective.STOP || this.#latestDirective === AppDirective.UNLOAD) {
-                throw createInterruptedError(
-                    `${this} starting interrupted by ${this.#latestDirective}() before bootstrapping.`
-                );
-            }
+            assertNotInterrupted({
+                latestDirective: toDirectiveName(this.#latestDirective),
+                interrupts: ['stop', 'unload'],
+                stage: 'bootstrapping',
+                subject: `${this} starting`,
+            });
 
             debug('Now bootstrapping.');
 
@@ -599,11 +610,12 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
             this.#state = AppState.NOT_MOUNTED;
 
             // interruptable
-            if (this.#latestDirective === AppDirective.STOP || this.#latestDirective === AppDirective.UNLOAD) {
-                throw createInterruptedError(
-                    `${this} starting interrupted by ${this.#latestDirective}() before mounting.`
-                );
-            }
+            assertNotInterrupted({
+                latestDirective: toDirectiveName(this.#latestDirective),
+                interrupts: ['stop', 'unload'],
+                stage: 'mounting',
+                subject: `${this} starting`,
+            });
 
             debug('Now mounting.');
 
@@ -716,15 +728,18 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
         this.#latestDirective = AppDirective.STOP;
 
         const waitToStop = (): Promise<void> => {
-            if (this.#latestDirective === AppDirective.STOP || this.#latestDirective === AppDirective.UNLOAD) {
+            const decision = decideAfterWait({
+                latestDirective: toDirectiveName(this.#latestDirective),
+                continueWith: ['stop', 'unload'],
+                subject: `${this} stopping`,
+                debug: (message: string) => debug(message),
+            });
+
+            if (decision === 'reenter') {
                 return this.stop();
             }
 
-            const cancelledMessage = `${this} stopping cancelled by ${this.#latestDirective}.`;
-
-            debug(cancelledMessage);
-
-            throw Error(cancelledMessage);
+            throw Error(`${this} stopping cancelled by ${this.#latestDirective}.`);
         };
 
         if (this.#stoppingPromise) {
@@ -821,11 +836,12 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
         this.#stoppingPromise = promiseIgnoreCatch(this.hooks.beforestop.promise())
             .then(() => {
                 // interruptable
-                if (this.#latestDirective === AppDirective.START || this.#latestDirective === AppDirective.UPDATE) {
-                    throw createInterruptedError(
-                        `${this} stopping interrupted by ${this.#latestDirective}() before unmounting.`
-                    );
-                }
+                assertNotInterrupted({
+                    latestDirective: toDirectiveName(this.#latestDirective),
+                    interrupts: ['start', 'update'],
+                    stage: 'unmounting',
+                    subject: `${this} stopping`,
+                });
 
                 debug('Now unmounting.');
                 this.#state = AppState.UNMOUNTING;
@@ -893,15 +909,18 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
 
         const waitToUpdate = (): Promise<void> => {
             // If #latestDirective is stop/unload, we must cancel updating.
-            if (this.#latestDirective === AppDirective.UPDATE || this.#latestDirective === AppDirective.START) {
+            const decision = decideAfterWait({
+                latestDirective: toDirectiveName(this.#latestDirective),
+                continueWith: ['update', 'start'],
+                subject: `${this} updating`,
+                debug: (message: string) => debug(message),
+            });
+
+            if (decision === 'reenter') {
                 return this.update(customProps);
             }
 
-            const cancelledMessage = `${this} updating cancelled by ${this.#latestDirective}.`;
-
-            debug(cancelledMessage);
-
-            throw Error(cancelledMessage);
+            throw Error(`${this} updating cancelled by ${this.#latestDirective}.`);
         };
 
         if (this.#updatingPromise) {
@@ -956,11 +975,12 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
 
         this.#updatingPromise = promiseIgnoreCatch(this.hooks.beforeupdate.promise())
             .then(() => {
-                if (this.#latestDirective === AppDirective.STOP || this.#latestDirective === AppDirective.UNLOAD) {
-                    throw createInterruptedError(
-                        `${this} updating interrupted by ${this.#latestDirective}() before updating.`
-                    );
-                }
+                assertNotInterrupted({
+                    latestDirective: toDirectiveName(this.#latestDirective),
+                    interrupts: ['stop', 'unload'],
+                    stage: 'updating',
+                    subject: `${this} updating`,
+                });
 
                 debug('Now updating.');
 
