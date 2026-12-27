@@ -1,6 +1,6 @@
 import { createLifecycle } from './utils';
 
-describe.only('custom-props', () => {
+describe('custom-props', () => {
     it('support object', async () => {
         const customProps = { a: 1 };
 

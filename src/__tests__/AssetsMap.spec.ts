@@ -1,6 +1,6 @@
 import { fillAssetsMap } from '../AssetsMap';
 
-describe.only('AssetsMap', () => {
+describe('AssetsMap', () => {
     it('default module is "umd"', () => {
         const am = fillAssetsMap({});
         expect(am).toMatchObject({ module: 'umd' });

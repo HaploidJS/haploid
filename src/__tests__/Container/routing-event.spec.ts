@@ -1,7 +1,7 @@
 import { RouterContainer, navigateToUrl } from '../../index';
 import { delay, createRoot, removeRoot } from '../../../spec/test-utils';
 
-describe.only(`routing-event`, () => {
+describe(`routing-event`, () => {
     beforeEach(() => {
         navigateToUrl('/test');
         return delay(10);

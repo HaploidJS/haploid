@@ -5,7 +5,7 @@ import { createApp } from './utils';
 import { App } from '../../App';
 import { LifecycleFns } from '../../Def';
 
-describe.only(`happy-load`, () => {
+describe(`happy-load`, () => {
     it('load calls resolveAssets and resolveEnvVariables', async () => {
         const app = createApp();
         const fn = jest.fn();

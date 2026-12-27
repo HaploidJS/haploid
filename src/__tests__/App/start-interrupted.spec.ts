@@ -2,7 +2,7 @@ import { delay } from '../../../spec/test-utils';
 import { AppState } from '../../App';
 import { createApp } from './utils';
 
-describe.only(`start-interrupted`, () => {
+describe(`start-interrupted`, () => {
     it(`start() interrupted before loading source code`, async () => {
         const app = createApp();
         const startingPromise = app.start();

@@ -1,6 +1,6 @@
 /// <reference types="cypress" />
 
-describe.only('scoped-events', () => {
+describe('scoped-events', () => {
     beforeEach(() => {
         cy.visit(`/blackbox-functions/chrome/index.html`);
         cy.window().then(win => win.history.pushState(null, '', '#/scoped-events'));

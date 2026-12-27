@@ -1,7 +1,7 @@
 import { ManualContainer, RouterContainer, navigateToUrl } from '../../index';
 import { delay } from '../../../spec/test-utils';
 
-describe.only(`emit-event`, () => {
+describe(`emit-event`, () => {
     let container: RouterContainer | ManualContainer;
 
     afterEach(() => container?.destroy());

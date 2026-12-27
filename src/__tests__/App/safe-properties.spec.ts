@@ -1,6 +1,6 @@
 import { AppState, App } from '../../App';
 
-describe.only(`safe-properties`, () => {
+describe(`safe-properties`, () => {
     const app = new App<Record<never, never>, { user: string }>({
         name: 'foo',
         customProps: (): { user: string } => ({

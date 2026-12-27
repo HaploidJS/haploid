@@ -7,7 +7,7 @@ async function localFixCSS(input: string): Promise<string> {
     return compressCSS(fixCssUrl(input, sourceURL));
 }
 
-describe.only('css', () => {
+describe('css', () => {
     it('remove empty @charset', async () => {
         await expect(localFixCSS(`@charset "utf8";`)).resolves.toBe('');
         await expect(localFixCSS(`@charset 'gbk';`)).resolves.toBe('');

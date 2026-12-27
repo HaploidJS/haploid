@@ -1,7 +1,7 @@
 import { getUniversalDownloader } from '../../Downloader';
 import { delay } from '../../../spec/test-utils';
 
-describe.only('download', () => {
+describe('download', () => {
     it('share fetching process if src equals', async () => {
         const src = '//localhost:10810/downloader/share.js?delay=200';
         getUniversalDownloader().download(src);

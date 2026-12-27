@@ -1,7 +1,7 @@
 import { asyncSequence } from '../../utils/asyncSequence';
 import { delay } from '../../../spec/test-utils';
 
-describe.only('asyncSequence', () => {
+describe('asyncSequence', () => {
     it('in sequence order', async () => {
         const fn = jest.fn();
         const counter = jest.fn();

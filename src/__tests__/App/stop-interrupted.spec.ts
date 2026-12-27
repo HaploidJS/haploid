@@ -1,7 +1,7 @@
 import { AppState } from '../../App';
 import { createApp } from './utils';
 
-describe.only(`stop-interrupted`, () => {
+describe(`stop-interrupted`, () => {
     it(`stop() interrupted by start() before unmounting`, async () => {
         const app = createApp();
         await app.start();

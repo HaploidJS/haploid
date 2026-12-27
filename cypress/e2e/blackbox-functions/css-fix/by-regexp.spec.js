@@ -1,6 +1,6 @@
 /// <reference types="cypress" />
 
-describe.only('by-regexp', () => {
+describe('by-regexp', () => {
     beforeEach(() => {
         cy.visit(`/blackbox-functions/css-fix/index.html`);
         cy.window().then(win => win.history.pushState(null, '', '#/by-regexp'));

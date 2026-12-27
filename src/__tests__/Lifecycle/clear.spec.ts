@@ -1,6 +1,6 @@
 import { createLifecycle } from './utils';
 
-describe.only('clear', () => {
+describe('clear', () => {
     it('clear fns', async () => {
         const lifecycle = createLifecycle();
 

@@ -1,6 +1,6 @@
 /// <reference types="cypress" />
 
-describe.only('escaped-events', () => {
+describe('escaped-events', () => {
     beforeEach(() => {
         cy.visit(`/blackbox-functions/chrome/index.html`);
         cy.window().then(win => win.history.pushState(null, '', '#/escaped-events'));

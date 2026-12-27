@@ -1,7 +1,7 @@
 import { RouterContainer, navigateToUrl } from '../../index';
 import { delay, createRoot, removeRoot } from '../../../spec/test-utils';
 
-describe.only(`dead-loop`, () => {
+describe(`dead-loop`, () => {
     beforeEach(() => {
         navigateToUrl('/test');
         return delay(0);

@@ -2,7 +2,7 @@ import { ManualContainer, RouterContainer, navigateToUrl } from '../../index';
 import { delay } from '../../../spec/test-utils';
 import { AppLocation } from '../../Def';
 
-describe.only(`activate-app`, () => {
+describe(`activate-app`, () => {
     let container: RouterContainer | ManualContainer;
 
     beforeEach(async () => {

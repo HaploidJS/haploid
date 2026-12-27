@@ -1,6 +1,6 @@
 import { ManualContainer } from '../../index';
 
-describe.only(`happy-dev`, () => {
+describe(`happy-dev`, () => {
     const devTool = window.__HAPLOID_DEV_TOOL__;
 
     it(`toString.call()`, async () => {

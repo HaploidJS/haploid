@@ -1,6 +1,6 @@
 import { mergeByDescriptor } from '../../utils/mergeByDescriptor';
 
-describe.only('mergeByDescriptor', () => {
+describe('mergeByDescriptor', () => {
     it("doesn't throw on failure", async () => {
         const dest = Object.create(null, {
             name: {

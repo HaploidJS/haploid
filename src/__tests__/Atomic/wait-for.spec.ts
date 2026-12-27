@@ -1,7 +1,7 @@
 import { Atomic } from '../../Atomic';
 import { delay } from '../../../spec/test-utils';
 
-describe.only('wait-for', () => {
+describe('wait-for', () => {
     it('promises run in sequence strictly', async () => {
         const atomic = new Atomic();
         const locker = {};

@@ -1,6 +1,6 @@
 import { filterDOM } from '../../utils/filterDOM';
 
-describe.only('filterDOM', () => {
+describe('filterDOM', () => {
     beforeEach(() => {
         document.body.innerHTML = '<div><script>;</script><div><img src="about:blank"/></div></div>';
     });

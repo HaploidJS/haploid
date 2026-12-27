@@ -1,6 +1,6 @@
 import { fetchWithTimeoutAndRetry } from '../../utils/fetchWithTimeoutAndRetry';
 
-describe.only('fetchWithTimeoutAndRetry', () => {
+describe('fetchWithTimeoutAndRetry', () => {
     it('success after retry times', async () => {
         const retries = 2;
         const src = `//localhost:10810/fetchWithTimeoutAndRetry/retries.js?retry=${retries}`;

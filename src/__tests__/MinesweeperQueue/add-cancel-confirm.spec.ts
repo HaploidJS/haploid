@@ -5,7 +5,7 @@ interface Fake {
     name: string;
 }
 
-describe.only('add-cancel-confirm', () => {
+describe('add-cancel-confirm', () => {
     let minesweeperQueue: MinesweeperQueue<Fake>;
     beforeEach(() => {
         minesweeperQueue = new MinesweeperQueue<Fake>([{ name: 'initial', isCanceled: false }]);

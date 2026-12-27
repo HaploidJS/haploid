@@ -1,6 +1,6 @@
 import { ScriptNode } from '../../node/';
 
-describe.only('script', () => {
+describe('script', () => {
     describe('isInline', () => {
         it('no src means inline', async () => {
             expect(

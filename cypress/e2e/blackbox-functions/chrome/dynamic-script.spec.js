@@ -1,6 +1,6 @@
 /// <reference types="cypress" />
 
-describe.only('env', () => {
+describe('env', () => {
     beforeEach(() => {
         cy.visit(`/blackbox-functions/chrome/index.html`);
         cy.window().then(win => win.history.pushState(null, '', '#/dynamic-script'));

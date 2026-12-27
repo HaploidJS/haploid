@@ -1,6 +1,6 @@
 /// <reference types="cypress" />
 
-describe.only('externals', () => {
+describe('externals', () => {
     beforeEach(() => {
         cy.visit(`/app-options/chrome-options/externals/index.html`);
         cy.window().then(win => win.history.pushState(null, '', '#/var'));

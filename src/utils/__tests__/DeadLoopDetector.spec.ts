@@ -1,6 +1,6 @@
 import { DeadLoopDetector } from '../../utils/DeadLoopDetector';
 
-describe.only(`smells-dead`, () => {
+describe(`smells-dead`, () => {
     it(`smells a repeat loop`, async () => {
         const deadLoopDetector = new DeadLoopDetector<string>({
             thresholdCount: 10,

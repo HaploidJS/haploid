@@ -4,7 +4,7 @@ import { App, AppState } from '../../App';
 import { LifecycleFns } from '../../Def';
 import { delay } from '../../../spec/test-utils';
 
-describe.only(`RetryLoadingSourceCodePlugin`, () => {
+describe(`RetryLoadingSourceCodePlugin`, () => {
     it('respect maxLoadRetryTimes', async () => {
         const app = new App({
             name: 'foo',

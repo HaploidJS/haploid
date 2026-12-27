@@ -1,6 +1,6 @@
 import { StyleNode } from '../../node/';
 
-describe.only('style', () => {
+describe('style', () => {
     describe('isInline', () => {
         it('no href means inline', async () => {
             expect(

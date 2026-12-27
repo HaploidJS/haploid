@@ -1,7 +1,7 @@
 import { LRUStorage } from '../LRU-Storage';
 import { delay } from '../../../spec/test-utils';
 
-describe.only('LRU-Storage', () => {
+describe('LRU-Storage', () => {
     it('expire', async () => {
         const lru = new LRUStorage({
             expire: 500,

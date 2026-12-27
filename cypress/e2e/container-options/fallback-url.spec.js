@@ -1,6 +1,6 @@
 /// <reference types="cypress" />
 
-describe.only('fallback-url', () => {
+describe('fallback-url', () => {
     beforeEach(() => {
         cy.visit(`/container-options/fallback-url/index.html#/`);
     });

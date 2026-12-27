@@ -1,6 +1,6 @@
 import { createApp } from './utils';
 
-describe.only(`hooks-break`, () => {
+describe(`hooks-break`, () => {
     it(`beforestart doesn't break down`, async () => {
         const beforestart = jest.fn();
         const app = createApp({

@@ -1,7 +1,7 @@
 import { Counter } from '../../utils/Counter';
 import { delay } from '../../../spec/test-utils';
 
-describe.only('Counter', () => {
+describe('Counter', () => {
     it('reached', async () => {
         let num = 4;
         const counter = new Counter(num);

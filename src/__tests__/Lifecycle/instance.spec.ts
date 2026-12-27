@@ -1,6 +1,6 @@
 import { createLifecycle } from './utils';
 
-describe.only('instance', () => {
+describe('instance', () => {
     it(`toString() is "[object Lifecycle]"`, async () => {
         const lifecycle = createLifecycle();
         expect({}.toString.call(lifecycle)).toBe('[object Lifecycle]');

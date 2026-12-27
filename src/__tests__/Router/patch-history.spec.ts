@@ -1,7 +1,7 @@
 import { getUniversalRouter } from '../../Router';
 import { delay } from '../../../spec/test-utils';
 
-describe.only(`patch-history`, () => {
+describe(`patch-history`, () => {
     let rawPush: typeof history.pushState;
     let rawReplace: typeof history.replaceState;
 

@@ -5,7 +5,7 @@ import { delay, createRoot, removeRoot } from '../../../spec/test-utils';
 
 type LocalRouterNavigation = Omit<RouterNavigation, 'isCanceled'>;
 
-describe.only(`cancel-activate`, () => {
+describe(`cancel-activate`, () => {
     let container: RouterContainer;
 
     beforeEach(() => {

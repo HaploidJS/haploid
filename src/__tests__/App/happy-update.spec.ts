@@ -5,7 +5,7 @@ import { LifecycleFns } from '../../Def';
 
 const UPDATE_REJECT_ERROR = /cannot update/;
 
-describe.only(`happy-update`, () => {
+describe(`happy-update`, () => {
     it(`traverse all update fns`, async () => {
         const fn = jest.fn();
         const app = createApp({

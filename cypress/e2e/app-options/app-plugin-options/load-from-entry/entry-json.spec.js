@@ -1,6 +1,6 @@
 /// <reference types="cypress" />
 
-describe.only('entry-json', () => {
+describe('entry-json', () => {
     beforeEach(() => {
         cy.visit(`/app-options/app-plugin-options/load-from-entry/various-entries/index.html`);
         cy.window().then(win => win.history.pushState(null, '', '#/entry-json'));

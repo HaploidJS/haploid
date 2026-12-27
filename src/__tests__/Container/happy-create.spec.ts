@@ -1,7 +1,7 @@
 import { delay, createRoot, removeRoot } from '../../../spec/test-utils';
 import { ManualContainer, navigateToUrl } from '../../index';
 
-describe.only(`happy-create`, () => {
+describe(`happy-create`, () => {
     let container: ManualContainer;
 
     beforeEach(async () => {

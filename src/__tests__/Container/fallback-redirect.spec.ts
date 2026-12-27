@@ -1,7 +1,7 @@
 import { RouterContainer, navigateToUrl } from '../../index';
 import { delay, createRoot, removeRoot } from '../../../spec/test-utils';
 
-describe.only(`fallback-redirect`, () => {
+describe(`fallback-redirect`, () => {
     let container: RouterContainer;
 
     beforeEach(async () => {

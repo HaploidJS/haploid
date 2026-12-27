@@ -3,7 +3,7 @@ import { AppState, App } from '../../App';
 import { createApp } from './utils';
 import { LifecycleFns } from '../../Def';
 
-describe.only(`happy-stop`, () => {
+describe(`happy-stop`, () => {
     it(`traverse all unmount fns`, async () => {
         const fn = jest.fn();
         const app = createApp({

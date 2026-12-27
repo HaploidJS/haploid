@@ -1,6 +1,6 @@
 /// <reference types="cypress" />
 
-describe.only('by-api', () => {
+describe('by-api', () => {
     beforeEach(() => {
         cy.visit(`/blackbox-functions/css-fix/index.html`);
         cy.window().then(win => win.history.pushState(null, '', '#/by-api'));

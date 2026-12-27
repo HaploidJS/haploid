@@ -2,7 +2,7 @@ import { createIgnoreUnmountFailurePlugin } from '../../plugins/IgnoreUnmountFai
 import { baseDebugger } from '../../utils/Debugger';
 import { App } from '../../App';
 
-describe.only(`IgnoreUnmountFailurePlugin`, () => {
+describe(`IgnoreUnmountFailurePlugin`, () => {
     it(`unmount error ignored`, async () => {
         const app = new App<unknown, unknown>({
             name: 'foo',

@@ -1,6 +1,6 @@
 /// <reference types="cypress" />
 
-describe.only('preserve-html', () => {
+describe('preserve-html', () => {
     beforeEach(() => {
         cy.visit(`/app-options/app-plugin-options/load-from-entry/preserve-html/index.html`);
     });

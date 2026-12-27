@@ -1,7 +1,7 @@
 import { RouterContainer, navigateToUrl } from '../../index';
 import { delay } from '../../../spec/test-utils';
 
-describe.only(`unregister-app`, () => {
+describe(`unregister-app`, () => {
     it(`unregister lead to reroute`, async () => {
         const container = new RouterContainer({
             root: '#app',

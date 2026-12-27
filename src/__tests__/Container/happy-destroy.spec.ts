@@ -3,7 +3,7 @@ import { AppLocation } from '../../Def';
 import { smellsLikeAPromise } from '../../utils/smellsLikeAPromise';
 import { delay } from '../../../spec/test-utils';
 
-describe.only(`happy-destroy`, () => {
+describe(`happy-destroy`, () => {
     let manualContainer: ManualContainer;
 
     beforeEach(() => {

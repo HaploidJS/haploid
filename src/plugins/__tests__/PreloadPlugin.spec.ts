@@ -4,7 +4,7 @@ import { LifecycleFns } from '../../Def';
 import { baseDebugger } from '../../utils/Debugger';
 import { delay } from '../../../spec/test-utils';
 
-describe.only(`PreloadPlugin`, () => {
+describe(`PreloadPlugin`, () => {
     it(`preloaded`, async () => {
         const app = new App({
             name: 'foo',

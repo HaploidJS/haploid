@@ -1,7 +1,7 @@
 import { getUniversalRouter } from '../../Router';
 import { __HAPLOID_ROUTER__ } from '../../constant';
 
-describe.only(`single-instance`, () => {
+describe(`single-instance`, () => {
     beforeAll(() => {
         getUniversalRouter();
     });

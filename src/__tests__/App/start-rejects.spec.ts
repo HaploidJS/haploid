@@ -3,7 +3,7 @@ import { createApp } from './utils';
 import { AppState, App } from '../../App';
 import { LifecycleFns } from '../../Def';
 
-describe.only(`start-rejects`, () => {
+describe(`start-rejects`, () => {
     it(`start() rejected if bootstrap lifecycle not defined`, async () => {
         const app = createApp({
             mount: [],

@@ -2,7 +2,7 @@ import { delay } from '../../../spec/test-utils';
 import { createApp } from './utils';
 import { AppState } from '../../App';
 
-describe.only(`update-rejects`, () => {
+describe(`update-rejects`, () => {
     it(`update() rejected if no update lifecycle defined`, async () => {
         const app = createApp({
             mount: (): Promise<void> => delay(0),

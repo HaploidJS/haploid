@@ -1,6 +1,6 @@
 import { createLifecycle } from './utils';
 
-describe.only(`emit-event`, () => {
+describe(`emit-event`, () => {
     it(`emit beforebootstrap/afterbootstrap`, async () => {
         const lifecycle = createLifecycle();
         const beforebootstrap = jest.fn();

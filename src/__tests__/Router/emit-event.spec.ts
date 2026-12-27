@@ -2,7 +2,7 @@ import { getUniversalRouter } from '../../Router';
 import { navigateToUrl } from '../../index';
 import { delay } from '../../../spec/test-utils';
 
-describe.only(`emit-event`, () => {
+describe(`emit-event`, () => {
     it(`emit deadloopdetect`, async () => {
         const onDeadloopDetected = jest.fn();
         const onDeadloopDetectedOnce = jest.fn();

@@ -3,7 +3,7 @@ import { AppLocation } from '../../Def';
 import type { AppPlugin } from '../../Plugin';
 import { delay } from '../../../spec/test-utils';
 
-describe.only(`register-app`, () => {
+describe(`register-app`, () => {
     let container: RouterContainer | ManualContainer;
 
     afterEach(() => container?.destroy());

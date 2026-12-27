@@ -1,6 +1,6 @@
 import { sanitizeActiveWhen } from '../../utils/sanitizeActiveWhen';
 
-describe.only('sanitizeActiveWhen', () => {
+describe('sanitizeActiveWhen', () => {
     it('pathname activeWhen', async () => {
         expect(sanitizeActiveWhen('/active')(new URL('https://localhost/active/about'))).toBe(true);
     });

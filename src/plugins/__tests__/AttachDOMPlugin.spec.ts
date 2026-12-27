@@ -2,7 +2,7 @@ import { createAttachDOMPlugin } from '../../plugins/AttachDOMPlugin';
 import { App } from '../../App';
 import { baseDebugger } from '../../utils/Debugger';
 
-describe.only(`AttachDOMPlugin`, () => {
+describe(`AttachDOMPlugin`, () => {
     const debug = baseDebugger.extend('test:AttachDOMPlugin');
 
     beforeEach(() => {

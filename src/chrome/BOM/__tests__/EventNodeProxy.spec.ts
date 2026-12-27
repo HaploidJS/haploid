@@ -14,7 +14,7 @@ function $(tag = 'i'): EventTarget {
     return document.createElement(tag);
 }
 
-describe.only('EventNodeProxy', () => {
+describe('EventNodeProxy', () => {
     class TestImpl extends EventNodeProxy<EventTarget> {
         constructor(raw: EventTarget, shadow: Record<PropertyKey, unknown>, options: EventNodeProxyOptions = {}) {
             super('text', raw, shadow, options);

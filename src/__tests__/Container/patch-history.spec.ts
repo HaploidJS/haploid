@@ -1,6 +1,6 @@
 import { RouterContainer } from '../../index';
 
-describe.only(`patch-history`, () => {
+describe(`patch-history`, () => {
     const rawPush = history.pushState;
     const rawReplace = history.replaceState;
 

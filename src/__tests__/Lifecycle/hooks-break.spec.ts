@@ -1,7 +1,7 @@
 import { createLifecycle } from './utils';
 
 // These hooks will never break down.
-describe.only('hooks-break', () => {
+describe('hooks-break', () => {
     let lifecycle: ReturnType<typeof createLifecycle>;
 
     beforeEach(() => {

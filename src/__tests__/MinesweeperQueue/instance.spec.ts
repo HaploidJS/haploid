@@ -2,7 +2,7 @@ import { MinesweeperQueue } from '../../MinesweeperQueue';
 
 const minesweeperQueue = new MinesweeperQueue([{ isCanceled: false }]);
 
-describe.only('instance', () => {
+describe('instance', () => {
     it(`require at least one element for a new MinesweeperQueue"`, async () => {
         expect(() => new MinesweeperQueue([])).toThrow(/at least one element/);
     });

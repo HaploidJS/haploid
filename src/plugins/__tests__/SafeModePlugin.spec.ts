@@ -14,7 +14,7 @@ function createSafeModeApp<T = Record<never, never>>(...params: ConstructorParam
     return app;
 }
 
-describe.only(`SafeModePlugin`, () => {
+describe(`SafeModePlugin`, () => {
     describe('safe mode', () => {
         let app: App;
         afterEach(() => app?.unload());

@@ -1,7 +1,7 @@
 import { createApp } from './utils';
 import { AppState } from '../../App';
 
-describe.only(`update-interrupted`, () => {
+describe(`update-interrupted`, () => {
     it(`update() interrupted by stop() before updating`, async () => {
         const app = createApp();
         await app.start();

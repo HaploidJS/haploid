@@ -1,6 +1,6 @@
 import { HAPLOID_SCRIPT_TAG_NAME, createPseudoScriptElement } from '../../utils/PseudoElement';
 
-describe.only('PseudoElement', () => {
+describe('PseudoElement', () => {
     let script: ReturnType<typeof createPseudoScriptElement>;
 
     beforeEach(() => {

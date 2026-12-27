@@ -2,7 +2,7 @@ import { LifecycleFns } from '../../Def';
 import { createApp } from './utils';
 import { App } from '../../App';
 
-describe.only(`emit-event`, () => {
+describe(`emit-event`, () => {
     it('emit statechange', async () => {
         const app = createApp();
         const fn = jest.fn();

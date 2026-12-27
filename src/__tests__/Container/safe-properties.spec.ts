@@ -1,6 +1,6 @@
 import { ManualContainer } from '../../index';
 
-describe.only(`safe-properties`, () => {
+describe(`safe-properties`, () => {
     let container: ManualContainer;
 
     beforeEach(() => {

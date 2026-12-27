@@ -1,6 +1,6 @@
 /// <reference types="cypress" />
 
-describe.only('wrapper-dom', () => {
+describe('wrapper-dom', () => {
     beforeEach(() => {
         cy.visit(`/app-options/chrome-options/wrapper-dom/index.html`);
     });

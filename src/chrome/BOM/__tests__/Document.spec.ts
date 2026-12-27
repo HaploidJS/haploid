@@ -2,7 +2,7 @@ import { DocumentNode } from '../Document';
 import { WindowNode } from '../Window';
 import { delay } from '../../../../spec/test-utils';
 
-describe.only('Document', () => {
+describe('Document', () => {
     let doc: DocumentNode;
     let win: WindowNode;
     beforeEach(() => {

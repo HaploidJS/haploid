@@ -2,7 +2,7 @@ import { OneVoteVeto } from '../../utils/OneVoteVeto';
 
 import { delay } from '../../../spec/test-utils';
 
-describe.only('OneVoteVeto', () => {
+describe('OneVoteVeto', () => {
     it('passed', async () => {
         const oneVoteVeto = new OneVoteVeto(3);
 

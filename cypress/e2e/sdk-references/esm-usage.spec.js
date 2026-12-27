@@ -1,6 +1,6 @@
 /// <reference types="cypress" />
 
-describe.only('esm-usage', () => {
+describe('esm-usage', () => {
     beforeEach(() => {
         cy.visit(`/sdk-references/esm-usage/index.html`);
     });

@@ -1,7 +1,7 @@
 import { delay } from '../../../spec/test-utils';
 import { createApp } from './utils';
 
-describe.only(`stop-rejects`, () => {
+describe(`stop-rejects`, () => {
     it(`stop() resolved if ignoreUnmountFailure=true even no unmount lifecycle defined`, async () => {
         const app = createApp({
             mount: (): Promise<void> => Promise.resolve(),

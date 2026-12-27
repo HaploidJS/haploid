@@ -1,6 +1,6 @@
 import { createLifecycle } from './utils';
 
-describe.only('api', () => {
+describe('api', () => {
     it('api is frozen', async () => {
         const lifecycle = createLifecycle();
         expect(Object.isFrozen(lifecycle.api)).toBe(true);

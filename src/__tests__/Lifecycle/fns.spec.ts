@@ -1,7 +1,7 @@
 import { createLifecycle } from './utils';
 import { Lifecycle } from '../../Lifecycle';
 
-describe.only('fns', () => {
+describe('fns', () => {
     it('default fns is null', async () => {
         const lifecycle = new Lifecycle({ name: 'foo' });
         expect(lifecycle.fns).toBeNull();

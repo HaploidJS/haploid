@@ -3,7 +3,7 @@ import { AppState, App } from '../../App';
 import { LifecycleFns } from '../../Def';
 import { createApp } from './utils';
 
-describe.only(`happy-start`, () => {
+describe(`happy-start`, () => {
     it(`traverse all bootstrap fns`, async () => {
         const fn = jest.fn();
         const app = createApp({

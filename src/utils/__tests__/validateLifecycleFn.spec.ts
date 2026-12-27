@@ -1,6 +1,6 @@
 import { validateLifecycleFn } from '../../utils/validateLifecycleFn';
 
-describe.only('validateLifecycleFn', () => {
+describe('validateLifecycleFn', () => {
     describe('bootstrap', () => {
         it('bootstrap can be undefined', async () => {
             expect(() =>

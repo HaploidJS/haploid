@@ -1,6 +1,6 @@
 import { patchEventListener } from '../patchEventListener';
 
-describe.only('patchEventListener', () => {
+describe('patchEventListener', () => {
     it('addEventListener/removeEventListener work', () => {
         const fakeDocument = new Proxy(document, {});
         const { addEventListener, removeEventListener, destroy } = patchEventListener<Document>(fakeDocument, document);

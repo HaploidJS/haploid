@@ -1,7 +1,7 @@
 import { setupAppLoadAtomic, getUniversalAppLoadAtomic } from '../../load-atomic';
 import { SingletonAtomic } from '../../Atomic';
 
-describe.only('setup atomic', () => {
+describe('setup atomic', () => {
     it('setupAppLoadAtomic works before getUniversalAppLoadAtomic', async () => {
         setupAppLoadAtomic(2);
         const atomic = getUniversalAppLoadAtomic();

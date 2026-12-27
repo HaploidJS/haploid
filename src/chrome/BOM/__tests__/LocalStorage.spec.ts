@@ -1,6 +1,6 @@
 import { LocalStorageNode } from '../LocalStorage';
 
-describe.only('LocalStorage', () => {
+describe('LocalStorage', () => {
     let ls: LocalStorageNode;
 
     beforeEach(() => {

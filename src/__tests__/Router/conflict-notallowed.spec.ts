@@ -1,7 +1,7 @@
 import { getUniversalRouter } from '../../Router';
 import { __HAPLOID_ROUTER__ } from '../../constant';
 
-describe.only(`allow-conflict`, () => {
+describe(`allow-conflict`, () => {
     it(`allow conflict with global.value`, () => {
         Reflect.defineProperty(window, __HAPLOID_ROUTER__, {
             value: 1,

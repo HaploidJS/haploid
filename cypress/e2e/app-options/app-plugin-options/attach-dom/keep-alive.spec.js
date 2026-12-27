@@ -1,6 +1,6 @@
 /// <reference types="cypress" />
 
-describe.only('fallback-url', () => {
+describe('fallback-url', () => {
     beforeEach(() => {
         cy.visit(`/app-options/app-plugin-options/attach-dom/keep-alive/index.html`);
     });

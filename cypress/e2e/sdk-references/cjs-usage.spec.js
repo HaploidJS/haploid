@@ -1,6 +1,6 @@
 /// <reference types="cypress" />
 
-describe.only('cjs-usage', () => {
+describe('cjs-usage', () => {
     beforeEach(() => {
         cy.visit(`/sdk-references/cjs-usage/index.html`);
     });

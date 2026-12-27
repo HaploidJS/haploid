@@ -2,7 +2,7 @@ import { delay } from '../../../spec/test-utils';
 import { createApp } from './utils';
 import { AppState } from '../../App';
 
-describe.only(`happy-unload`, () => {
+describe(`happy-unload`, () => {
     it(`unmount and revert state`, async () => {
         const app = createApp({
             unmount: () => delay(100),

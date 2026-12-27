@@ -1,7 +1,7 @@
 import { WindowNode } from '../Window';
 import { delay } from '../../../../spec/test-utils';
 
-describe.only('Window', () => {
+describe('Window', () => {
     let win: WindowNode;
 
     beforeAll(() => {

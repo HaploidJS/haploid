@@ -1,7 +1,7 @@
 import { ManualContainer } from '../../index';
 import { delay } from '../../../spec/test-utils';
 
-describe.only('preload', () => {
+describe('preload', () => {
     it('preload=true', async () => {
         const container = new ManualContainer({
             name: 'foo',

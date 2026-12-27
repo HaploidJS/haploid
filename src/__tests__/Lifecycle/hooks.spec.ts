@@ -1,6 +1,6 @@
 import { createLifecycle } from './utils';
 
-describe.only('hooks', () => {
+describe('hooks', () => {
     let lifecycle: ReturnType<typeof createLifecycle>;
 
     beforeEach(() => {

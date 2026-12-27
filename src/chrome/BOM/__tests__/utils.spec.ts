@@ -7,7 +7,7 @@ import {
     createDocumentRootElement,
 } from '../utils';
 
-describe.only('utils', () => {
+describe('utils', () => {
     describe('createHTMLCollection', () => {
         it('create from ArrayLike', async () => {
             const tmp = document.createElement('div');
