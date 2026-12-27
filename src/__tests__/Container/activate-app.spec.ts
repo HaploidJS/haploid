@@ -36,11 +36,13 @@ describe(`activate-app`, () => {
         ]);
 
         await container.activateApp('foo');
+
+        // Same app twice: the stale activation yields even though the names are equal.
         await expect(
             Promise.allSettled([container.activateApp('bar'), container.activateApp('bar')])
         ).resolves.toMatchObject([
             {
-                status: 'fulfilled',
+                status: 'rejected',
             },
             {
                 status: 'fulfilled',

@@ -5,6 +5,7 @@ import { App } from './App';
 
 import { sanitizeActiveWhen } from './utils/sanitizeActiveWhen';
 import { parseUri } from './utils/navigateToUrl';
+import { createActivationArbiter } from './utils/ActivationArbiter';
 
 export type RouterAppOptions = {
     activeWhen: Activity;
@@ -87,11 +88,10 @@ export class RouterContainer<
         return firstMatched;
     }
 
-    #lastNoTryingActivatingApp = -1;
-    private checkNo = 0;
+    #activationArbiter = createActivationArbiter<string | null>();
 
     private async checkAppActivity(descriptor: RerouteDescriptor): Promise<void> {
-        const checkNo = ++this.checkNo;
+        const activationToken = this.#activationArbiter.reserve();
         const { navigation, cancelOneVoteVeto } = descriptor;
         let cancelNavigation = false;
         let redirectUrl: string | undefined = undefined;
@@ -143,12 +143,14 @@ export class RouterContainer<
         }
 
         // Check if already skipped.
-        if (checkNo < this.#lastNoTryingActivatingApp) {
+        if (!this.#activationArbiter.isLatest(activationToken)) {
             this.debug('There must be newer app to be activating, cancel activating %s.', appToBeActivated?.name);
             return;
         }
 
-        this.#lastNoTryingActivatingApp = checkNo;
+        // Occupy the generation only after passing the checks above: a vetoed
+        // navigation must not invalidate the previous one.
+        this.#activationArbiter.confirm(activationToken);
 
         this.activateAppByName(appToBeActivated?.name ?? null, descriptor).catch(err => {
             if (appToBeActivated?.name) {

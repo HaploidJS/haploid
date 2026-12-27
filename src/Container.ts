@@ -4,6 +4,7 @@ import { __HAPLOID_GLOBAL_MAP_DOM_CONTAINER__, DEFAULT_HAPLOID_MAX_LOAD_CONCURRE
 import { AsyncSeriesBailHook } from './tapable/index';
 import { setupAppLoadAtomic } from './load-atomic';
 import { getUniversalDevTool } from './DevTool';
+import { createActivationArbiter } from './utils/ActivationArbiter';
 import { App, AppAPI, AppState } from './App';
 import type { AppPlugin } from './Plugin';
 import type { AppOptions } from './Def';
@@ -69,7 +70,7 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
 
     readonly #eventBus = new EventEmitter<keyof ContainerEvent>();
 
-    #lastAppNameTryingActivate: string | null = '__initial_0x0810__';
+    #activationArbiter = createActivationArbiter<string | null>();
 
     #destroying = false;
     #destroyed = false;
@@ -180,7 +181,7 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
     }
 
     public get currentActiveApp(): AppAPI<AppAdditionalOptions, unknown> | null {
-        return this.apps.find(app => app.name === this.#lastAppNameTryingActivate) ?? null;
+        return this.apps.find(app => app.name === this.#activationArbiter.latestLabel) ?? null;
     }
 
     public get isDestroying(): boolean {
@@ -389,7 +390,7 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
     ): Promise<App<AppAdditionalOptions, unknown> | null> {
         this.debug('Call activateAppByName(%s).', name);
 
-        this.#lastAppNameTryingActivate = name;
+        const activationToken = this.#activationArbiter.claim(name);
 
         const appToBeActivated = this.#apps.find(app => app.name === name) ?? null;
 
@@ -414,13 +415,24 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
                 return this.hooks.afterrootready.promise({ source });
             })
             .then(() => {
-                if (name !== this.#lastAppNameTryingActivate) {
+                // Notify first: every navigation gets its noappactivated event,
+                // even when a newer activation has already superseded this one.
+                if (!appToBeActivated && !name) {
+                    this.debug('All apps are stopped.');
+
+                    const err = Error(`${this} has no app to be activated after ${source}.`);
+                    this.#emit('noappactivated', { error: err });
+                }
+
+                if (!this.#activationArbiter.isLatest(activationToken)) {
                     this.debug(
                         'The latest app activating is %s, cancel activating app %s.',
-                        this.#lastAppNameTryingActivate,
+                        this.#activationArbiter.latestLabel,
                         name
                     );
-                    throw Error(`${this}'s activating ${name} is interrupted by ${this.#lastAppNameTryingActivate}.`);
+                    throw Error(
+                        `${this}'s activating ${name} is interrupted by ${this.#activationArbiter.latestLabel}.`
+                    );
                 }
 
                 if (!appToBeActivated) {
@@ -430,12 +442,7 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
                         this.#emit('appactivateerror', { appname: name, error: err });
                         throw err;
                     } else {
-                        this.debug('All apps are stopped.');
-
-                        const err = Error(`${this} has no app to be activated after ${source}.`);
-                        this.#emit('noappactivated', { error: err });
-
-                        // Resolve if no name at all.
+                        // Already notified above; resolve without mounting.
                         return Promise.resolve(null);
                     }
                 }
@@ -443,12 +450,12 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
                 return appToBeActivated.start().then(
                     () => {
                         this.debug('The app %s starts successfully.', name);
-                        if (name !== this.#lastAppNameTryingActivate) {
+                        if (!this.#activationArbiter.isLatest(activationToken)) {
                             this.debug(
-                                `But the newest app ${this.#lastAppNameTryingActivate} is activating, don't emit appactivated.`
+                                `But the newest app ${this.#activationArbiter.latestLabel} is activating, don't emit appactivated.`
                             );
                             throw Error(
-                                `${this}'s activating ${name} is interrupted by ${this.#lastAppNameTryingActivate}.`
+                                `${this}'s activating ${name} is interrupted by ${this.#activationArbiter.latestLabel}.`
                             );
                         }
 
@@ -458,12 +465,12 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
                     err => {
                         this.debug('The app %s fails to start.', name);
 
-                        if (name === this.#lastAppNameTryingActivate) {
+                        if (this.#activationArbiter.isLatest(activationToken)) {
                             this.#emit('appactivateerror', { appname: appToBeActivated.name, error: err });
                         } else {
                             this.debug(
                                 "The newest app %s is activating, doesn't emit appactivateerror.",
-                                this.#lastAppNameTryingActivate
+                                this.#activationArbiter.latestLabel
                             );
                         }
 
