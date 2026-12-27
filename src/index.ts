@@ -1,10 +1,7 @@
-import './plugins/AttachDOMPlugin';
-import './plugins/IgnoreUnmountFailurePlugin';
-import './plugins/LoadFromAssetsMapPlugin';
-import './plugins/LoadFromEntryPlugin';
-import './plugins/PreloadPlugin';
-import './plugins/RetryLoadingSourceCodePlugin';
-import './plugins/SafeModePlugin';
+// Single entry for the built-in plugins: keeps their module augmentations and
+// bundle reachability in one place. The actual registration list lives in
+// internalPlugins.ts.
+import './internalPlugins';
 
 export type { App, AppAPI, AppHooks } from './App';
 export { AppState } from './App';
@@ -39,6 +36,8 @@ export { navigateToUrl } from './utils/navigateToUrl';
 export { type Transformable, normalizeTransformable } from './utils/Transformable';
 export type { AppPlugin } from './Plugin';
 export type { AssetsMap, FullAssetsMap } from './AssetsMap';
+// Cross-bundle shared singletons. Each one has an in-package consumer that must
+// see the same instance even when haploid is loaded more than once.
 export { getUniversalDevTool } from './DevTool';
 export type { DevTool } from './DevTool';
 export { Atomic, getUniversalAtomic } from './Atomic';

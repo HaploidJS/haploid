@@ -9,13 +9,7 @@ import { App, AppAPI, AppState } from './App';
 import type { AppPlugin } from './Plugin';
 import type { AppOptions } from './Def';
 
-import { createRetryLoadingSourceCodePlugin } from './plugins/RetryLoadingSourceCodePlugin';
-import { createIgnoreUnmountFailurePlugin } from './plugins/IgnoreUnmountFailurePlugin';
-import { createLoadFromAssetsMapPlugin } from './plugins/LoadFromAssetsMapPlugin';
-import { createLoadFromEntryPlugin } from './plugins/LoadFromEntryPlugin';
-import { createAttachDOMPlugin } from './plugins/AttachDOMPlugin';
-import { createSafeModePlugin } from './plugins/SafeModePlugin';
-import { createPreloadPlugin } from './plugins/PreloadPlugin';
+import { createInternalPlugins } from './internalPlugins';
 
 import { simpleRequestIdleCallback } from './utils/simpleRequestIdleCallback';
 import { isAutoPreload } from './utils/preload';
@@ -255,29 +249,9 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
             throw Error(`The plugins parameter when ${this} registerApps must be an array.`);
         }
 
-        const internalPlugins: Array<
-            [name: string, pluginFn: AppPlugin<AppAdditionalOptions & AdditionalOptions, CustomProps>]
-        > = [
-            [
-                'LoadFromAssetsMapPlugin',
-                createLoadFromAssetsMapPlugin<AppAdditionalOptions & AdditionalOptions, CustomProps>(),
-            ],
-            ['LoadFromEntryPlugin', createLoadFromEntryPlugin<AppAdditionalOptions & AdditionalOptions, CustomProps>()],
-            ['PreloadPlugin', createPreloadPlugin<AppAdditionalOptions & AdditionalOptions, CustomProps>()],
-            [
-                'IgnoreUnmountFailurePlugin',
-                createIgnoreUnmountFailurePlugin<AppAdditionalOptions & AdditionalOptions, CustomProps>(),
-            ],
-            [
-                'RetryLoadingSourceCodePlugin',
-                createRetryLoadingSourceCodePlugin<AppAdditionalOptions & AdditionalOptions, CustomProps>(),
-            ],
-            [
-                'AttachDOMPlugin',
-                createAttachDOMPlugin<AppAdditionalOptions & AdditionalOptions, CustomProps>(this.#options.root),
-            ],
-            ['SafeModePlugin', createSafeModePlugin<AppAdditionalOptions & AdditionalOptions, CustomProps>()],
-        ];
+        const internalPlugins = createInternalPlugins<AppAdditionalOptions & AdditionalOptions, CustomProps>(
+            this.#options.root
+        );
 
         const getPreload = (key: string): boolean | undefined => {
             let preload: boolean | undefined = undefined;
@@ -528,7 +502,15 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
         }
     }
 
+    #appsProxyInstance: App<AppAdditionalOptions, unknown>[] | null = null;
+
     get #appsProxy(): App<AppAdditionalOptions, unknown>[] {
+        this.#appsProxyInstance ??= this.#createAppsProxy();
+
+        return this.#appsProxyInstance;
+    }
+
+    #createAppsProxy(): App<AppAdditionalOptions, unknown>[] {
         const originApps = this.#apps;
         const debug = this.debug;
         const fn = (): unknown => this.#emit('appregisteredchange', undefined);
