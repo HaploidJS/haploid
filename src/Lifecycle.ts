@@ -11,6 +11,13 @@ import { asyncSequence } from './utils/asyncSequence';
 import { Debugger } from './utils/Debugger';
 import { toArray } from './utils/toArray';
 
+/**
+ * Return this from a lifecycle bail hook (bootstrap/mount/unmount/update) to
+ * take over the stage and skip the default lifecycle functions. Returning any
+ * other non-undefined value keeps the historical lenient behaviour.
+ */
+export const SKIP_DEFAULT_LIFECYCLE: unique symbol = Symbol('haploid.skipDefaultLifecycle');
+
 export interface LifecycleHistory {
     name: string;
     status: 'pending' | 'success' | 'failed';
@@ -90,8 +97,16 @@ export interface LifecycleAPI<CustomProps> {
         call: (
             fnName: keyof LifecycleFns<CustomProps>,
             arg: CustomProps,
-            allowUndefined?: boolean,
-            each?: (index: number, total: number) => void
+            options?: {
+                /**
+                 * Allow the lifecycle function to be absent instead of throwing.
+                 */
+                allowUndefined?: boolean;
+                /**
+                 * Called before each lifecycle function runs.
+                 */
+                onEach?: (index: number, total: number) => void;
+            }
         ) => ReturnType<LifecycleFn<CustomProps>>;
         get raw(): LifecycleFns<CustomProps> | null;
     };
@@ -246,10 +261,12 @@ export class Lifecycle<CustomProps> extends Debugger implements ProtectedEventEm
                     call: (
                         fnName: keyof LifecycleFns<CustomProps>,
                         arg: CustomProps,
-                        allowUndefined?: boolean,
-                        each?: (index: number, total: number) => void
+                        options?: {
+                            allowUndefined?: boolean;
+                            onEach?: (index: number, total: number) => void;
+                        }
                     ): Promise<void> => {
-                        return this.#callLifecycleFn(fnName, arg, allowUndefined, each);
+                        return this.#callLifecycleFn(fnName, arg, options);
                     },
                     get raw(): LifecycleFns<CustomProps> | null {
                         return getFns();
@@ -280,7 +297,7 @@ export class Lifecycle<CustomProps> extends Debugger implements ProtectedEventEm
 
         try {
             if ('undefined' === typeof (await this.hooks.bootstrap.promise())) {
-                await this.#callLifecycleFn('bootstrap', this.customProps, true);
+                await this.#callLifecycleFn('bootstrap', this.customProps, { allowUndefined: true });
             }
         } catch (error: unknown) {
             await promiseIgnoreCatch(this.hooks.bootstraperror.promise(error as AppError));
@@ -296,7 +313,7 @@ export class Lifecycle<CustomProps> extends Debugger implements ProtectedEventEm
 
         try {
             if ('undefined' === typeof (await this.hooks.mount.promise())) {
-                await this.#callLifecycleFn('mount', this.customProps, false);
+                await this.#callLifecycleFn('mount', this.customProps);
             }
         } catch (error: unknown) {
             await promiseIgnoreCatch(this.hooks.mounterror.promise(error as AppError));
@@ -312,7 +329,7 @@ export class Lifecycle<CustomProps> extends Debugger implements ProtectedEventEm
 
         try {
             if ('undefined' === typeof (await this.hooks.unmount.promise())) {
-                await this.#callLifecycleFn('unmount', this.customProps, false);
+                await this.#callLifecycleFn('unmount', this.customProps);
             }
         } catch (error: unknown) {
             await promiseIgnoreCatch(this.hooks.unmounterror.promise(error as AppError));
@@ -329,14 +346,10 @@ export class Lifecycle<CustomProps> extends Debugger implements ProtectedEventEm
 
         try {
             if ('undefined' === typeof (await this.hooks.update.promise({ props: customProps }))) {
-                await this.#callLifecycleFn(
-                    'update',
-                    {
-                        ...this.customProps,
-                        ...customProps,
-                    },
-                    false
-                );
+                await this.#callLifecycleFn('update', {
+                    ...this.customProps,
+                    ...customProps,
+                });
             }
         } catch (error: unknown) {
             const err = error as AppError & { props: CustomProps };
@@ -364,8 +377,7 @@ export class Lifecycle<CustomProps> extends Debugger implements ProtectedEventEm
     #callLifecycleFn(
         name: keyof LifecycleFns<CustomProps>,
         arg: CustomProps,
-        allowUndefined?: boolean,
-        each?: (index: number, total: number) => void
+        options: { allowUndefined?: boolean; onEach?: (index: number, total: number) => void } = {}
     ): Promise<void> {
         if (!this.#fns) {
             return Promise.reject(Error(`Lifecycle fns of ${this} has not been loaded yet.`));
@@ -373,7 +385,7 @@ export class Lifecycle<CustomProps> extends Debugger implements ProtectedEventEm
 
         const fns = toArray(this.#fns[name]).filter((fn): fn is LifecycleFn<CustomProps> => !!fn);
 
-        if (!allowUndefined && fns.length === 0) {
+        if (!options.allowUndefined && fns.length === 0) {
             throw Error(`${this} has no ${name} lifecycle function.`);
         }
 
@@ -390,7 +402,7 @@ export class Lifecycle<CustomProps> extends Debugger implements ProtectedEventEm
             ],
             null,
             (index: number) => {
-                if (each) each(index, fns.length);
+                if (options.onEach) options.onEach(index, fns.length);
             }
         ).then(
             () => {

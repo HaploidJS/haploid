@@ -1,6 +1,7 @@
 import type { AppPlugin } from '../Plugin';
 import type { KeepAlive } from '../Def';
 import { AppState } from '../App';
+import { SKIP_DEFAULT_LIFECYCLE } from '../Lifecycle';
 
 declare module '../Def' {
     interface AppPluginOptions {
@@ -77,7 +78,6 @@ const parseKeepAlive = (keepAlive?: KeepAlive): Exclude<KeepAlive, boolean> | un
 };
 
 const PLUGIN_NAME = 'AttachDOMPlugin';
-const ANYTHING_NOT_UNDEF = true;
 
 export function createAttachDOMPlugin<AdditionalOptions, CustomProps>(
     rootDOM: Element | string
@@ -113,8 +113,8 @@ export function createAttachDOMPlugin<AdditionalOptions, CustomProps>(
                 if (everMounted) {
                     debug('Call resume instead of mount in keepAlive mode.');
                     return app.lifecycle.fns
-                        .call('resume', app.lifecycle.customProps, true)
-                        .then(() => ANYTHING_NOT_UNDEF);
+                        .call('resume', app.lifecycle.customProps, { allowUndefined: true })
+                        .then(() => SKIP_DEFAULT_LIFECYCLE);
                 }
                 return Promise.resolve();
             });
@@ -125,8 +125,8 @@ export function createAttachDOMPlugin<AdditionalOptions, CustomProps>(
                 }
                 debug('Call suspend instead of unmount in keepAlive mode.');
                 return app.lifecycle.fns
-                    .call('suspend', app.lifecycle.customProps, true)
-                    .then(() => ANYTHING_NOT_UNDEF);
+                    .call('suspend', app.lifecycle.customProps, { allowUndefined: true })
+                    .then(() => SKIP_DEFAULT_LIFECYCLE);
             });
         }
 

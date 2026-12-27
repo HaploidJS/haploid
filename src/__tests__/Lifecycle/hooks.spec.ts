@@ -1,4 +1,5 @@
 import { createLifecycle } from './utils';
+import { SKIP_DEFAULT_LIFECYCLE } from '../../Lifecycle';
 
 describe('hooks', () => {
     let lifecycle: ReturnType<typeof createLifecycle>;
@@ -97,5 +98,35 @@ describe('hooks', () => {
 
         await expect(lifecycle.update(updateProps)).rejects.toThrow(/fake/); // This will fail.
         expect(updateerror).toHaveBeenCalled();
+    });
+
+    it('skips default fns when a bail hook returns the skip sentinel', async () => {
+        const mount = lifecycle.api.fns.raw!.mount as jest.Mock;
+
+        lifecycle.hooks.mount.tap('test', () => SKIP_DEFAULT_LIFECYCLE);
+
+        await lifecycle.mount();
+
+        expect(mount).not.toHaveBeenCalled();
+    });
+
+    it('runs default fns when a bail hook returns undefined', async () => {
+        const mount = lifecycle.api.fns.raw!.mount as jest.Mock;
+
+        lifecycle.hooks.mount.tap('test', () => undefined);
+
+        await lifecycle.mount();
+
+        expect(mount).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports progress through fns.call options', async () => {
+        const mount = lifecycle.api.fns.raw!.mount as jest.Mock;
+        const seen: number[] = [];
+
+        await lifecycle.api.fns.call('mount', {} as never, { onEach: index => seen.push(index) });
+
+        expect(mount).toHaveBeenCalledTimes(1);
+        expect(seen).toEqual([0]);
     });
 });
