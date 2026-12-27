@@ -6,6 +6,7 @@ import { ScriptNode, StyleNode } from '../node/';
 import { fetchWithTimeoutAndRetry } from '../utils/fetchWithTimeoutAndRetry';
 import { parseUri } from '../utils/navigateToUrl';
 import { toAbsolutePath } from '../utils/url';
+import { isEsmModule, selectEntryScripts } from './entryScripts';
 
 type Versionable<T, V> = T & { version: V };
 
@@ -111,14 +112,14 @@ export async function resolveAssetsFromEntry(entry: AppEntry): Promise<{
                 });
             }
 
-            const isModule = fullAssetsMap.module === 'esm' || fullAssetsMap.module === 'module' ? 'module' : undefined;
+            const isModule = isEsmModule(fullAssetsMap.module) ? 'module' : undefined;
 
             return {
                 isJSON: true,
                 lastModified,
                 jsExportType: fullAssetsMap.module,
                 styles: fullAssetsMap.initial.css.map(css => new StyleNode({ href: toAbsolutePath(css, entryHref) })),
-                scripts: (isModule ? fullAssetsMap.initial.js.slice(-1) : fullAssetsMap.initial.js).map(
+                scripts: selectEntryScripts(fullAssetsMap.initial.js, fullAssetsMap.module).map(
                     js =>
                         new ScriptNode({
                             type: isModule,

@@ -18,6 +18,8 @@ import { createSafeModePlugin } from './plugins/SafeModePlugin';
 import { createPreloadPlugin } from './plugins/PreloadPlugin';
 
 import { simpleRequestIdleCallback } from './utils/simpleRequestIdleCallback';
+import { isAutoPreload } from './utils/preload';
+import type { PreloadSetting } from './utils/preload';
 import { simplePromiseAllSettled } from './utils/simplePromiseAllSettled';
 import { ProtectedEventEmitter } from './utils/ProtectedEventEmitter';
 import { ensureGlobalWeakMap } from './utils/ensureGlobalMap';
@@ -44,15 +46,7 @@ interface ContainerBaseOptions {
     name: string;
     root: string | Element;
     maxLoadConcurrency?: number;
-    preload?:
-        | boolean
-        | 'auto'
-        | {
-              expire?: number;
-              max?: number;
-              top?: number;
-              onExceed?: (key: string) => void;
-          };
+    preload?: PreloadSetting;
 }
 
 export type ContainerHooks = {
@@ -153,9 +147,7 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
     }
 
     get #isAutoPreload(): boolean {
-        const { preload } = this.#options;
-
-        return preload === 'auto' || typeof preload === 'object';
+        return isAutoPreload(this.#options.preload);
     }
 
     public abstract get [Symbol.toStringTag](): string;

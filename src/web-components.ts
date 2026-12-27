@@ -5,6 +5,7 @@ import { Container } from './Container';
 import type { AppAPI } from './App';
 
 import { getAvaliableCustomElementName } from './utils/getAvaliableCustomElementName';
+import { parsePreloadAttribute } from './utils/preload';
 
 export type ParsedAppOptions = AppOptions<unknown> & Partial<RouterAppOptions>;
 
@@ -143,22 +144,7 @@ export class ContainerElement extends HTMLElement {
         }
 
         if (this.hasAttribute('preload')) {
-            const preloadAttr = this.getAttribute('preload');
-
-            let preloadVal: undefined | boolean | 'auto';
-            switch (preloadAttr) {
-                case 'true':
-                    preloadVal = true;
-                    break;
-                case 'false':
-                    preloadVal = false;
-                    break;
-                case 'auto':
-                    preloadVal = 'auto';
-                    break;
-                default:
-                    console.warn(preloadAttr, 'is not a valid value for preload attribute');
-            }
+            const preloadVal = parsePreloadAttribute(this.getAttribute('preload'));
 
             if ('undefined' !== typeof preloadVal)
                 Reflect.defineProperty(options, 'preload', {

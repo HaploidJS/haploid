@@ -1,6 +1,7 @@
 import { Transformable, normalizeTransformable } from '../utils/Transformable';
 import { parseIgnoreAsset } from '../utils/parseIgnoreAsset';
 import { toAbsolutePath } from '../utils/url';
+import { isEsmModule, selectEntryScripts } from '../utils/entryScripts';
 
 import { AssetsMap, fillAssetsMap } from '../AssetsMap';
 import { ScriptNode, StyleNode } from '../node/';
@@ -51,14 +52,14 @@ export function createLoadFromAssetsMapPlugin<AdditionalOptions, CustomProps>():
 
             const styles: StyleNode[] = cssAssets.map(css => new StyleNode({ href: css }));
 
-            if (fullAssetsMap.module === 'esm' || fullAssetsMap.module === 'module') {
-                // Keep the last one in ESM mode.
-                scripts.push(new ScriptNode({ src: toAbsolutePath(jsAssets.pop()), type: 'module' }));
-            } else {
-                // Keep all.
-                for (const js of jsAssets) {
-                    scripts.push(new ScriptNode({ src: toAbsolutePath(js) }));
-                }
+            for (const js of selectEntryScripts(jsAssets, fullAssetsMap.module)) {
+                // ESM keeps only the last script; classic keeps all.
+                scripts.push(
+                    new ScriptNode({
+                        type: isEsmModule(fullAssetsMap.module) ? 'module' : undefined,
+                        src: toAbsolutePath(js),
+                    })
+                );
             }
 
             return {

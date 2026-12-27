@@ -1,6 +1,7 @@
 import type { AppPlugin } from '../Plugin';
 import type { KeepAlive } from '../Def';
 import { AppState } from '../App';
+import { parseKeepAlive } from '../utils/parseKeepAlive';
 import { SKIP_DEFAULT_LIFECYCLE } from '../Lifecycle';
 
 declare module '../Def' {
@@ -32,50 +33,6 @@ function getRootElement(rootDOM: Element | string): HTMLElement {
 
     return root;
 }
-
-const parseKeepAlive = (keepAlive?: KeepAlive): Exclude<KeepAlive, boolean> | undefined => {
-    switch (keepAlive) {
-        case true:
-            return {};
-        case false:
-        case null:
-        case undefined:
-            return undefined;
-    }
-
-    let useHiddenClass = '';
-
-    if ('string' === typeof keepAlive.useHiddenClass) {
-        useHiddenClass =
-            'undefined' === typeof CSS ? keepAlive.useHiddenClass.trim() : CSS.escape(keepAlive.useHiddenClass.trim());
-    } else {
-        if ('undefined' !== typeof keepAlive.useHiddenClass) {
-            console.warn(`useHiddenClass can only be a string, but it's ${typeof useHiddenClass}.`);
-        }
-        useHiddenClass = '';
-    }
-
-    let useHiddenAttribute = keepAlive.useHiddenAttribute;
-
-    if ('boolean' !== typeof useHiddenAttribute && 'undefined' !== typeof useHiddenAttribute) {
-        console.warn(`useHiddenAttribute can only be a boolean, but it's ${typeof useHiddenAttribute}.`);
-        useHiddenAttribute = false;
-    }
-
-    let detachDOM = keepAlive.detachDOM;
-
-    if ('boolean' !== typeof detachDOM && 'undefined' !== typeof detachDOM) {
-        console.warn(`detachDOM can only be a boolean, but it's ${typeof detachDOM}.`);
-        detachDOM = false;
-    }
-
-    return {
-        ...keepAlive,
-        useHiddenClass,
-        useHiddenAttribute,
-        detachDOM,
-    };
-};
 
 const PLUGIN_NAME = 'AttachDOMPlugin';
 
