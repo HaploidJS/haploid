@@ -3,7 +3,7 @@ import { App } from '../../App';
 import { baseDebugger } from '../../utils/Debugger';
 import { toArray } from '../../utils/toArray';
 
-describe.only('LoadFromEntryPlugin', () => {
+describe('LoadFromEntryPlugin', () => {
     const debug = baseDebugger.extend('test:LoadFromEntryPlugin');
     it('load lifecycleFns from entry', async () => {
         const entryUrl = `//localhost:10810/createLoadFromEntryPlugin/foo-entry?headers=${encodeURIComponent(
@@ -11,7 +11,7 @@ describe.only('LoadFromEntryPlugin', () => {
                 'Content-Type': `text/javascript;charset=utf-8`,
             })
         )}&content=${encodeURIComponent(`
-                globalThis[Date.now()] = { mount(){}, unmount(){} };
+                globalThis['haploid_' + Math.random().toString(36).slice(2)] = { mount(){}, unmount(){} };
             `)}`;
 
         const app = new App<unknown, unknown>({
@@ -35,7 +35,7 @@ describe.only('LoadFromEntryPlugin', () => {
                 'Content-Type': `text/javascript;charset=utf-8`,
             })
         )}&content=${encodeURIComponent(`
-                globalThis[Date.now()] = { mount(){}, unmount(){} };
+                globalThis['haploid_' + Math.random().toString(36).slice(2)] = { mount(){}, unmount(){} };
             `)}`;
 
         const app = new App<unknown, unknown>({
@@ -61,7 +61,7 @@ describe.only('LoadFromEntryPlugin', () => {
                 'Content-Type': `text/javascript;charset=utf-8`,
             })
         )}&content=${encodeURIComponent(`
-                globalThis[Date.now()] = { mount(){}, unmount(){} };
+                globalThis['haploid_' + Math.random().toString(36).slice(2)] = { mount(){}, unmount(){} };
             `)}`;
 
         const app = new App<unknown, unknown>({
@@ -85,7 +85,7 @@ describe.only('LoadFromEntryPlugin', () => {
                 'Content-Type': `text/javascript;charset=utf-8`,
             })
         )}&content=${encodeURIComponent(`
-                globalThis[Date.now()] = { mount(){}, unmount(){} };
+                globalThis['haploid_' + Math.random().toString(36).slice(2)] = { mount(){}, unmount(){} };
             `)}`;
 
         const app = new App<unknown, unknown>({
@@ -116,7 +116,7 @@ describe.only('LoadFromEntryPlugin', () => {
             <body>
             <script>
                 const publicPath = globalThis.__INJECTED_PUBLIC_PATH_BY_HAPLOID__;
-                globalThis[Date.now()] = { mount(){}, unmount(){ return publicPath; } };
+                globalThis['haploid_' + Math.random().toString(36).slice(2)] = { mount(){}, unmount(){ return publicPath; } };
             </script>
             </body>
         </html>
@@ -169,7 +169,7 @@ describe.only('LoadFromEntryPlugin', () => {
             <body>
                 <script src="./404.js"></script>
                 <script>
-                    globalThis[Date.now()] = { mount(){}, unmount(){} };
+                    globalThis['haploid_' + Math.random().toString(36).slice(2)] = { mount(){}, unmount(){} };
                 </script>
             </body>
         </html>
@@ -210,7 +210,7 @@ describe.only('LoadFromEntryPlugin', () => {
                         <div id="root"></div>
                         <base/>
                         <title></title>
-                        <script entry>globalThis[Date.now()] = {mount(){},unmount(){}}</script>
+                        <script entry>globalThis['haploid_' + Math.random().toString(36).slice(2)] = {mount(){},unmount(){}}</script>
                         TEXT
                     </body>
                 </html>

@@ -4,14 +4,14 @@ import { App } from '../../App';
 
 const debug = baseDebugger.extend('test:LoadFromAssetsMapPlugin');
 
-describe.only('LoadFromAssetsMapPlugin', () => {
+describe('LoadFromAssetsMapPlugin', () => {
     it('load lifecycleFns from assetsMap with module=global', async () => {
         const jsUrl = `http://localhost:10810/resolveAssetsFromEntry/assetsMap.js?headers=${encodeURIComponent(
             JSON.stringify({
                 'Content-Type': `text/javascript;charset=utf-8`,
             })
         )}&content=${encodeURIComponent(`
-                globalThis[Date.now()] = { mount(){}, unmount(){} };
+                globalThis['haploid_' + Math.random().toString(36).slice(2)] = { mount(){}, unmount(){} };
             `)}`;
 
         const app = new App<unknown, unknown>({

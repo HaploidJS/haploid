@@ -1,42 +1,43 @@
 // Fork from https://github.com/systemjs/systemjs/blob/main/src/extras/global.js
+//
+// Differences from upstream:
+// 1. The snapshot belongs to a single GlobalExportResolver.resolve() call and
+//    is never module-level mutable state shared between concurrent apps.
+// 2. Detection compares the whole set of enumerable own properties instead of
+//    only the first two / last entries, so a newly added property is found
+//    wherever the enumeration order happens to place it (jsdom and real
+//    browsers order properties differently).
 
 /* ######################################################################## */
 
 // var global = 'undefined' !== typeof globalThis ? globalThis : window;
 
 // safari unpredictably lists some new globals first or second in object order
-var firstGlobalProp, secondGlobalProp, lastGlobalProp;
-export function getGlobalProp(global) {
-    var cnt = 0;
-    var lastProp;
+export function takeGlobalSnapshot(global) {
+    var keys = new Set();
+
     for (var p in global) {
         // do not check frames cause it could be removed during import
         if (shouldSkipProperty(p, global))
             continue;
-        if (cnt === 0 && p !== firstGlobalProp || cnt === 1 && p !== secondGlobalProp)
-            return p;
-        cnt++;
-        lastProp = p;
+        keys.add(p);
     }
-    if (lastProp !== lastGlobalProp)
-        return lastProp;
+
+    return keys;
 }
 
-export function noteGlobalProps(global) {
-    // alternatively Object.keys(global).pop()
-    // but this may be faster (pending benchmarks)
-    firstGlobalProp = secondGlobalProp = undefined;
+export function findNewGlobalProp(global, snapshot) {
+    var added;
+
     for (var p in global) {
         // do not check frames cause it could be removed during import
-        if (shouldSkipProperty(p, global))
+        if (snapshot.has(p) || shouldSkipProperty(p, global))
             continue;
-        if (!firstGlobalProp)
-            firstGlobalProp = p;
-        else if (!secondGlobalProp)
-            secondGlobalProp = p;
-        lastGlobalProp = p;
+        // Repeated loads of the same entry keep the last export as the winner.
+        added = p;
     }
-    return lastGlobalProp;
+
+    return added;
 }
 
 var isIE11 = typeof navigator !== 'undefined' && navigator.userAgent.indexOf('Trident') !== -1;
