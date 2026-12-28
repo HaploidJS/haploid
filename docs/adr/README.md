@@ -10,3 +10,4 @@
 | [0004](0004-lifecycle-short-circuit.md)           | 生命周期短路与 fns.call 契约 | Accepted                     |
 | [0005](0005-reroute-veto-and-dispatch.md)         | 路由 veto 语义与延迟派发     | Accepted（派发策略待形式化） |
 | [0006](0006-universal-factory-conflict-policy.md) | universal 工厂的冲突策略     | Accepted                     |
+| [0007](0007-app-api-boundary.md)                  | AppAPI 稳定面与内部面分离    | Accepted                     |

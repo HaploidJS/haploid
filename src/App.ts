@@ -246,6 +246,12 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
         }
     }
 
+    /**
+     * The stable surface for plugins. Deliberately narrower than the internal
+     * `App`: start/stop/unload are intentionally absent (see docs/adr/0007).
+     * Container internals use the concrete class; plugin authors should treat
+     * `api` as the supported contract.
+     */
     public get api(): AppAPI<AdditionalOptions, CustomProps> {
         const getOptions = (): AppOptions<CustomProps> & AdditionalOptions => this.#options;
         const getIsUnloaded = (): boolean => this.isUnloaded;
