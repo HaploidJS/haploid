@@ -1,7 +1,7 @@
 import { RouterContainer, navigateToUrl } from '../../index';
 import { parseUri } from '../../utils/navigateToUrl';
 import { RouterNavigation, getUniversalRouter } from '../../Router';
-import { delay, createRoot, removeRoot } from '../../../spec/test-utils';
+import { delay, createRoot, removeRoot, waitFor } from '../../../spec/test-utils';
 
 type LocalRouterNavigation = Omit<RouterNavigation, 'isCanceled'>;
 
@@ -193,7 +193,7 @@ describe(`cancel-activate`, () => {
         navigateToUrl('/bar');
         await delay(10);
         navigateToUrl('/baz');
-        await delay(120);
+        await waitFor(() => container.currentMountedApp?.name === 'foo');
         expect(container.currentMountedApp?.name).toBe('foo');
     });
 
@@ -252,7 +252,7 @@ describe(`cancel-activate`, () => {
         navigateToUrl('/bar');
         await delay(10);
         navigateToUrl('/baz');
-        await delay(220);
+        await waitFor(() => apps.length === 5);
         expect(apps).toEqual([undefined, 'foo', 'bar', 'baz', 'bar']);
     });
 

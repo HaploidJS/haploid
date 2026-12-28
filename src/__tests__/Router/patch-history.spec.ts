@@ -1,5 +1,5 @@
 import { getUniversalRouter } from '../../Router';
-import { delay } from '../../../spec/test-utils';
+import { delay, waitFor } from '../../../spec/test-utils';
 
 describe(`patch-history`, () => {
     let rawPush: typeof history.pushState;
@@ -34,13 +34,11 @@ describe(`patch-history`, () => {
         expect(location.pathname).toBe('/bar');
         expect(history.state).toBe(stateB);
         history.back();
-        // history in JSOM is asynchronous
-        await delay(10);
-        expect(location.pathname).toBe('/foo');
+        // history in jsdom is asynchronous; wait for the condition, not a fixed delay.
+        await waitFor(() => location.pathname === '/foo');
         expect(history.state).toBe(stateA);
         history.forward();
-        await delay(10);
-        expect(location.pathname).toBe('/bar');
+        await waitFor(() => location.pathname === '/bar');
         expect(history.state).toBe(stateB);
     });
 
@@ -52,13 +50,12 @@ describe(`patch-history`, () => {
         expect(location.pathname).toBe('/bar');
         expect(history.state).toBe(stateB);
         history.back();
-        await delay(10);
+        await waitFor(() => location.pathname !== '/foo' && history.state !== stateA);
         expect(location.pathname).not.toBe('/foo');
         expect(history.state).not.toBe(stateA);
+
         history.forward();
-        await delay(10);
-        expect(location.pathname).toBe('/bar');
-        expect(history.state).toBe(stateB);
+        await waitFor(() => location.pathname === '/bar' && history.state === stateB);
     });
 
     it(`pushState will trigger a popstate, but only when url changed`, () => {

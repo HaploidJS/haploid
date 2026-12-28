@@ -1,5 +1,5 @@
 import { RouterContainer, navigateToUrl } from '../../index';
-import { delay, createRoot, removeRoot } from '../../../spec/test-utils';
+import { delay, createRoot, removeRoot, waitFor } from '../../../spec/test-utils';
 
 describe(`routing-event`, () => {
     beforeEach(() => {
@@ -105,7 +105,7 @@ describe(`routing-event`, () => {
         navigateToUrl('/bar');
         await delay(0);
         navigateToUrl('/baz');
-        await delay(200);
+        await waitFor(() => onPopstate.mock.calls.length === 1 && container.currentMountedApp?.name === 'bar');
 
         expect(onPopstate).toHaveBeenCalledTimes(1);
         expect(container.currentMountedApp?.name).toBe('bar');
@@ -156,7 +156,7 @@ describe(`routing-event`, () => {
         navigateToUrl('/bar');
         await delay(0);
         navigateToUrl('/baz');
-        await delay(200);
+        await waitFor(() => onPopstate.mock.calls.length === 1 && container.currentMountedApp?.name === 'bar');
 
         expect(onPopstate).toHaveBeenCalledTimes(1);
         expect(container.currentMountedApp?.name).toBe('bar');
@@ -207,7 +207,7 @@ describe(`routing-event`, () => {
         navigateToUrl('/bar');
         await delay(0);
         navigateToUrl('/baz');
-        await delay(200);
+        await waitFor(() => onPopstate.mock.calls.length === 1 && container.currentMountedApp?.name === 'baz');
 
         expect(onPopstate).toHaveBeenCalledTimes(1);
         expect(container.currentMountedApp?.name).toBe('baz');
@@ -258,7 +258,7 @@ describe(`routing-event`, () => {
         navigateToUrl('/bar');
         await delay(0);
         navigateToUrl('/baz');
-        await delay(200);
+        await waitFor(() => onPopstate.mock.calls.length === 1 && container.currentMountedApp?.name === 'baz');
 
         expect(onPopstate).toHaveBeenCalledTimes(1);
         expect(container.currentMountedApp?.name).toBe('baz');

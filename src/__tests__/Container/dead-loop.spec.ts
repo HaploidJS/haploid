@@ -1,5 +1,5 @@
 import { RouterContainer, navigateToUrl } from '../../index';
-import { delay, createRoot, removeRoot } from '../../../spec/test-utils';
+import { delay, createRoot, removeRoot, waitFor } from '../../../spec/test-utils';
 
 describe(`dead-loop`, () => {
     beforeEach(() => {
@@ -54,7 +54,7 @@ describe(`dead-loop`, () => {
 
         containerB.router?.on('deadloopdetect', onDeadloopDetected);
 
-        await delay(200);
+        await waitFor(() => onDeadloopDetected.mock.calls.length === 1);
 
         expect(j).toBeLessThanOrEqual(20);
         expect(onDeadloopDetected).toHaveBeenCalledTimes(1);
