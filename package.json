@@ -30,6 +30,7 @@
     "test": "npm run build",
     "test:unit": "node scripts/run-unit.mjs",
     "test:e2e": "npm run build:e2e && node scripts/run-e2e.mjs",
+    "benchmark": "RUN_BENCHMARK=1 node scripts/run-unit.mjs src/__tests__/Benchmark/scheduling.bench.spec.ts -i --no-bail",
     "dev:unit": "node scripts/run-unit.mjs --watch",
     "dev:e2e": "npm run build:e2e && concurrently \"node scripts/boot-server.mjs\" \"cypress open\"",
     "build:e2e": "npm run build --ws --if-present",
