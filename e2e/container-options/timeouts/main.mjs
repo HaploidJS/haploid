@@ -1,11 +1,14 @@
 import { ManualContainer } from './haploid.esm.dev.js';
 
-// Flip to false after the first (too slow) attempt to make the retry succeed.
-window.slowLifecycle = true;
-
+// The lifecycle resolves after 200ms while `load` times out at 50ms.
 window.container = new ManualContainer({
     name: 'timeouts-root',
     root: '#app',
+});
+
+window.app = window.container.registerApp({
+    name: 'slow',
+    // Timeouts are an app option, not a container option.
     timeouts: {
         load: 50,
         bootstrap: 1000,
@@ -13,10 +16,6 @@ window.container = new ManualContainer({
         update: 1000,
         unmount: 1000,
     },
-});
-
-window.app = window.container.registerApp({
-    name: 'slow',
     lifecycle: () =>
         new Promise(resolve => {
             setTimeout(() => {
@@ -28,12 +27,20 @@ window.app = window.container.registerApp({
                         domElement.textContent = '';
                     },
                 });
-            }, window.slowLifecycle ? 200 : 0);
+            }, 200);
         }),
+});
+
+window.app.on('statechange', ({ nextState }) => {
+    document.body.setAttribute('data-state', nextState);
 });
 
 window.app.on('starterror', error => {
     document.body.setAttribute('data-start-error', error.message);
 });
 
-window.activateSlow = () => window.container.activateApp('slow').catch(() => {});
+window.container.on('appactivateerror', ({ error }) => {
+    document.body.setAttribute('data-activate-error', error.message);
+});
+
+window.container.activateApp('slow').catch(() => {});

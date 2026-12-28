@@ -12,8 +12,8 @@ describe('container destroy', () => {
             await win.container.destroy();
         });
 
+        cy.get('body').should('have.attr', 'data-destroying', '1');
         cy.get('#app').should('have.text', '');
-        cy.get('body').should('have.attr', 'data-unloaded', '1');
         cy.window().its('container.isDestroyed').should('be.true');
     });
 });

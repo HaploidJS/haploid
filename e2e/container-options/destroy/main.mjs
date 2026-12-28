@@ -17,8 +17,8 @@ window.app = window.container.registerApp({
     },
 });
 
-window.app.on('afterunload', () => {
-    document.body.setAttribute('data-unloaded', '1');
+window.container.on('destroying', () => {
+    document.body.setAttribute('data-destroying', '1');
 });
 
 window.container.activateApp('foo');
