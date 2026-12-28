@@ -89,8 +89,29 @@ class Router extends Debugger implements ProtectedEventEmitter<RouterEvent> {
             },
         });
 
+        this.install();
+    }
+
+    /**
+     * Install the global patches (history APIs, routing listeners, event capture).
+     */
+    public install(): void {
+        // Interceptor first: its own listeners must bypass the dispatcher capture.
         this.#interceptor.install();
         this.#delayedEvents.install();
+    }
+
+    /**
+     * Undo every global patch and stop reacting to navigations. Useful for tests
+     * and before handing the host window over to another instance; call
+     * `install()` to bring the router back.
+     */
+    public dispose(): void {
+        // Dispatcher first so interceptor.restore() sees the native listener APIs.
+        this.#delayedEvents.restore();
+        this.#interceptor.restore();
+        this.#rerouteConsumers.splice(0, this.#rerouteConsumers.length);
+        this.#eventBus.removeAllListeners();
     }
 
     public on<T extends keyof RouterEvent>(

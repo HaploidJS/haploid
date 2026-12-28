@@ -21,10 +21,21 @@ interface DelayedEventRecord {
 export class DelayedEventDispatcher extends Debugger {
     #sequence: DelayedEventRecord[] = [];
 
+    readonly #originalAdd: typeof window.addEventListener;
+
+    readonly #originalRemove: typeof window.removeEventListener;
+
     #captured: Record<RouteEventName, EventListener[]> = {
         hashchange: [],
         popstate: [],
     };
+
+    constructor() {
+        super();
+
+        this.#originalAdd = window.addEventListener;
+        this.#originalRemove = window.removeEventListener;
+    }
 
     protected override get debugName(): string {
         return 'router:delayed-events';
@@ -36,8 +47,8 @@ export class DelayedEventDispatcher extends Debugger {
      */
     public install(): void {
         const captured = this.#captured;
-        const originalAdd = window.addEventListener;
-        const originalRemove = window.removeEventListener;
+        const originalAdd = this.#originalAdd;
+        const originalRemove = this.#originalRemove;
 
         window.addEventListener = function (
             ...args: Parameters<typeof window.addEventListener>
@@ -69,6 +80,16 @@ export class DelayedEventDispatcher extends Debugger {
 
             return originalRemove.apply(this, args);
         };
+    }
+
+    /**
+     * Drop every queued event and undo the global listener patch.
+     */
+    public restore(): void {
+        this.#sequence = [];
+        this.#captured = { hashchange: [], popstate: [] };
+        window.addEventListener = this.#originalAdd;
+        window.removeEventListener = this.#originalRemove;
     }
 
     public enqueue(event: RoutingEvent): void {

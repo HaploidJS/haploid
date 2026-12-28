@@ -36,6 +36,8 @@ export class HistoryInterceptor extends Debugger {
     readonly #smellsLikeDead: (url: string) => boolean;
     readonly #onDeadLoop: () => void;
 
+    #routingHandler: ((event: RoutingEvent) => void) | null = null;
+
     constructor(options: HistoryInterceptorOptions) {
         super();
 
@@ -116,8 +118,24 @@ export class HistoryInterceptor extends Debugger {
         // the router's own listeners stay out of the captured set.
         window.addEventListener('popstate', onPopStateOrHashChange);
         window.addEventListener('hashchange', onPopStateOrHashChange);
+        this.#routingHandler = onPopStateOrHashChange;
 
         window.history.pushState = patchedUpdateState(originalPushState, 'history.pushState');
         window.history.replaceState = patchedUpdateState(originalReplaceState, 'history.replaceState');
+    }
+
+    /**
+     * Remove the captured routing listeners and restore the patched history APIs.
+     */
+    public restore(): void {
+        if (this.#routingHandler) {
+            // Callers restore the dispatcher first, so these are the native methods again.
+            window.removeEventListener('popstate', this.#routingHandler);
+            window.removeEventListener('hashchange', this.#routingHandler);
+            this.#routingHandler = null;
+        }
+
+        window.history.pushState = originalPushState;
+        window.history.replaceState = originalReplaceState;
     }
 }
