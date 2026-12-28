@@ -20,7 +20,9 @@
 
 - **单测**：Jest + ts-jest，jsdom 环境，`*.spec.ts` 位于 `src/**/__tests__/`。`scripts/run-unit.mjs` 起在 10810 的静态服务托管 `mocks/`，支持 `?delay/?retry/?content/?headers` 控制响应；`jest.config.mjs` 把 `http://localhost:10810/*` 映射到 `mocks/*`。需要网络 fixture 时优先往 `mocks/` 加文件。
 - 全局导出探测（`GlobalExportResolver.resolve`）的快照是**单次调用私有**的：`utils/global-prop.js` 用整窗口可枚举键集合做差集，不依赖属性枚举顺序，也不留模块级状态。给测试用 window 造全局名时，脚本内要用**自包含的唯一表达式**（如随机串），不要把 spec 里的变量插值进被执行的代码。
-- **E2E**：Cypress，baseUrl `http://localhost:10810/`；`scripts/boot-server.mjs` 托管 `e2e/` 并把 `haploid.(cjs|esm|system|umd).(min|dev).js(.map)` 重写到 `dist/`。`e2e/sdk-references/*` 与 `e2e/app-options/chrome-options/externals` 是独立 workspace，由 `npm run build:e2e` 构建。
+- **E2E**：Cypress，baseUrl `http://localhost:10810/`；`scripts/boot-server.mjs` 托管 `e2e/` 并把 `haploid.(cjs|esm|system|umd).(min|dev).js(.map)` 重写到 `dist/`。`e2e/sdk-references/*` 与 `e2e/app-options/chrome-options/externals` 是独立 workspace，由 `npm run build:e2e` 构建。Cypress 二进制由 postinstall 下载，本机 npm 的 `allowScripts` 策略会拦截——e2e 需在 CI 或放开策略后执行。
+- 单测只匹配 `src/**/__tests__/**/*.spec.ts`；一次看全量结果用 `node scripts/run-unit.mjs --no-bail`（默认 `--bail`）。
+- 覆盖率使用 V8 provider；`coveragePathIgnorePatterns` 不要写裸 `.js`（正则会误伤路径里的 “haploidjs”）；新增源码应有对应用例。
 
 ## 源码布局
 
