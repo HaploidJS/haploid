@@ -15,6 +15,16 @@ const exports = {
     testEnvironment: 'jsdom',
     coverageProvider: 'v8',
     coveragePathIgnorePatterns: ['\\.js$', '__tests__'],
+    // Guard against silent coverage regressions; the prebuild step runs with
+    // --collectCoverage, so a drop below these numbers fails CI.
+    coverageThreshold: {
+        global: {
+            statements: 60,
+            branches: 80,
+            functions: 55,
+            lines: 60,
+        },
+    },
     testEnvironmentOptions: {
         url: 'http://localhost/test/',
         runScripts: 'dangerously',
