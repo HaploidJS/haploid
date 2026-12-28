@@ -1,0 +1,12 @@
+# Architecture Decision Records
+
+本目录记录 haploid 的关键架构取舍。新增 ADR 时请在下方索引追加一行。
+
+| 编号                                              | 标题                         | 状态                         |
+| ------------------------------------------------- | ---------------------------- | ---------------------------- |
+| [0001](0001-global-export-detection.md)           | 全局导出探测：调用内闭合快照 | Accepted                     |
+| [0002](0002-app-directive-arbitration.md)         | 应用指令仲裁与 UNLOAD 锁定   | Accepted                     |
+| [0003](0003-activation-generation.md)             | 激活代际：唯一令牌，最新者胜 | Accepted                     |
+| [0004](0004-lifecycle-short-circuit.md)           | 生命周期短路与 fns.call 契约 | Accepted                     |
+| [0005](0005-reroute-veto-and-dispatch.md)         | 路由 veto 语义与延迟派发     | Accepted（派发策略待形式化） |
+| [0006](0006-universal-factory-conflict-policy.md) | universal 工厂的冲突策略     | Accepted                     |
