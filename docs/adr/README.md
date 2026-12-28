@@ -12,3 +12,5 @@
 | [0006](0006-universal-factory-conflict-policy.md) | universal 工厂的冲突策略     | Accepted                     |
 | [0007](0007-app-api-boundary.md)                  | AppAPI 稳定面与内部面分离    | Accepted                     |
 | [0008](0008-global-keys-and-router-dispose.md)    | 全局劫持面与 Router dispose  | Accepted                     |
+| [0009](0009-sandbox-isolation-options.md)         | 沙箱隔离选项评估（iframe）   | Accepted（iframe 另立项）    |
+| [0010](0010-failure-and-recovery-contract.md)     | 失败状态语义与恢复路径       | Accepted                     |
