@@ -1,5 +1,6 @@
 import { nativeWindow } from '../utils';
 import { getAvaliableCustomElementName } from '../../utils/getAvaliableCustomElementName';
+import { registerGlobalPatch } from '../../utils/globalPatches';
 
 export function createHTMLCollection(elementsArgs: ArrayLike<Element>): HTMLCollection {
     const elements = Array.from(elementsArgs);
@@ -420,14 +421,54 @@ export const HAPLOID_HEAD_TAG_NAME = getAvaliableCustomElementName('haploid-head
 export const HAPLOID_TITLE_TAG_NAME = getAvaliableCustomElementName('haploid-title');
 export const HAPLOID_BODY_TAG_NAME = getAvaliableCustomElementName('haploid-body');
 
-const style = document.createElement('style');
-style.textContent = `/*haploid global style*/${HAPLOID_HTML_TAG_NAME},${HAPLOID_BODY_TAG_NAME}{display:block}${HAPLOID_HEAD_TAG_NAME},${HAPLOID_TITLE_TAG_NAME}{display:none}`;
-document.head.appendChild(style);
+const PRETENDING_STYLE_ID = 'haploid-pretending-style';
+
+/**
+ * The style that makes the pretending elements behave like the real ones.
+ *
+ * It is injected on demand (the first shadow document that needs it), not at
+ * import time, and it is registered as a global patch so that "what does
+ * haploid touch on my page?" has an answer.
+ */
+function ensurePretendingStyle(): void {
+    if (document.getElementById(PRETENDING_STYLE_ID)) {
+        return;
+    }
+
+    const style = document.createElement('style');
+    style.id = PRETENDING_STYLE_ID;
+    style.textContent = `/*haploid global style*/${HAPLOID_HTML_TAG_NAME},${HAPLOID_BODY_TAG_NAME}{display:block}${HAPLOID_HEAD_TAG_NAME},${HAPLOID_TITLE_TAG_NAME}{display:none}`;
+    document.head.appendChild(style);
+
+    registerGlobalPatch({
+        id: 'dom:style',
+        install: ensurePretendingStyle,
+        restore: (): void => {
+            style.remove();
+        },
+    });
+}
 
 window.customElements.define(HAPLOID_HTML_TAG_NAME, HaploidHtmlElement);
 window.customElements.define(HAPLOID_HEAD_TAG_NAME, HaploidHeadElement);
 window.customElements.define(HAPLOID_TITLE_TAG_NAME, HaploidTitleElement);
 window.customElements.define(HAPLOID_BODY_TAG_NAME, HaploidBodyElement);
+
+// A custom element cannot be undefined, so these are recorded but never
+// restored.
+for (const tagName of [HAPLOID_HTML_TAG_NAME, HAPLOID_HEAD_TAG_NAME, HAPLOID_TITLE_TAG_NAME, HAPLOID_BODY_TAG_NAME]) {
+    registerGlobalPatch({
+        id: `custom-element:${tagName}`,
+        globalKey: tagName,
+        irreversible: true,
+        install: (): void => {
+            // Already defined by the module above.
+        },
+        restore: (): void => {
+            // Irreversible.
+        },
+    });
+}
 
 export function createDocumentRootElement(
     document: Document,
@@ -443,6 +484,8 @@ export function createDocumentRootElement(
     title: HTMLElement;
     body: HTMLElement;
 } {
+    ensurePretendingStyle();
+
     // html
     const htmlElement = !options.enableHtmlPretending
         ? document.createElement(HAPLOID_HTML_TAG_NAME)
