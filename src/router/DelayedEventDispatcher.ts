@@ -1,4 +1,6 @@
 import { Debugger } from '../utils/Debugger';
+import { registerGlobalPatch, restoreGlobalPatch } from '../utils/globalPatches';
+
 
 export type RouteEventName = 'popstate' | 'hashchange';
 
@@ -42,6 +44,20 @@ export class DelayedEventDispatcher extends Debugger {
     }
 
     /**
+     * The listener APIs before haploid patched them.
+     */
+    public get originalAdd(): typeof window.addEventListener {
+        return this.#originalAdd;
+    }
+
+    /**
+     * The listener APIs before haploid patched them.
+     */
+    public get originalRemove(): typeof window.removeEventListener {
+        return this.#originalRemove;
+    }
+
+    /**
      * Patch window.addEventListener/removeEventListener so routing listeners are
      * captured instead of attached immediately. Idempotent per router.
      */
@@ -50,7 +66,8 @@ export class DelayedEventDispatcher extends Debugger {
         const originalAdd = this.#originalAdd;
         const originalRemove = this.#originalRemove;
 
-        window.addEventListener = function (
+        const patchedAdd = function (
+            this: Window,
             ...args: Parameters<typeof window.addEventListener>
         ): ReturnType<typeof window.addEventListener> {
             const [eventName, fn] = args;
@@ -67,7 +84,8 @@ export class DelayedEventDispatcher extends Debugger {
             return originalAdd.apply(this, args);
         };
 
-        window.removeEventListener = function (
+        const patchedRemove = function (
+            this: Window,
             ...args: Parameters<typeof window.removeEventListener>
         ): ReturnType<typeof window.removeEventListener> {
             const [eventName, fn] = args;
@@ -80,6 +98,28 @@ export class DelayedEventDispatcher extends Debugger {
 
             return originalRemove.apply(this, args);
         };
+
+        // The patches are registered, so that the footprint of haploid on
+        // the host window is enumerable and reversible.
+        registerGlobalPatch({
+            id: 'window.addEventListener',
+            install: (): void => {
+                window.addEventListener = patchedAdd;
+            },
+            restore: (): void => {
+                window.addEventListener = this.#originalAdd;
+            },
+        });
+
+        registerGlobalPatch({
+            id: 'window.removeEventListener',
+            install: (): void => {
+                window.removeEventListener = patchedRemove;
+            },
+            restore: (): void => {
+                window.removeEventListener = this.#originalRemove;
+            },
+        });
     }
 
     /**
@@ -88,8 +128,9 @@ export class DelayedEventDispatcher extends Debugger {
     public restore(): void {
         this.#sequence = [];
         this.#captured = { hashchange: [], popstate: [] };
-        window.addEventListener = this.#originalAdd;
-        window.removeEventListener = this.#originalRemove;
+
+        restoreGlobalPatch('window.addEventListener');
+        restoreGlobalPatch('window.removeEventListener');
     }
 
     public enqueue(event: RoutingEvent): void {

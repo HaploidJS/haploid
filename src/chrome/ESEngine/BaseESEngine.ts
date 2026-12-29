@@ -144,5 +144,9 @@ export abstract class BaseESEngine extends Debugger implements ESEngine {
         }
     }
 
-    public onDestroy(): void {}
+    public onDestroy(): void {
+        // Release the global keys of the evaluator: they hold on to the env
+        // and the shadow window of this app.
+        this.#scopedEvaluator.dispose();
+    }
 }

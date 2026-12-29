@@ -1,6 +1,7 @@
 import { hasOwn } from '../../utils/hasOwn';
 import { nativeWindow } from '../utils';
 import { Debugger } from '../../utils/Debugger';
+import { registerGlobalPatch, restoreGlobalPatch } from '../../utils/globalPatches';
 
 export interface NestedContext {
     eval: <T = unknown>(code: string) => T;
@@ -13,6 +14,19 @@ function findAvaliableKey(prefix: string): string {
     } while (hasOwn(nativeWindow, `${prefix}${gindex}`));
 
     return `${prefix}${gindex}`;
+}
+
+/**
+ * Release a key of the host window: the key stays, but it no longer holds
+ * on to whatever it used to expose.
+ */
+function releaseKey(key: string): void {
+    Reflect.defineProperty(nativeWindow, key, {
+        value: undefined,
+        writable: true,
+        enumerable: false,
+        configurable: true,
+    });
 }
 
 export class ScopedEvaluator extends Debugger {
@@ -28,21 +42,53 @@ export class ScopedEvaluator extends Debugger {
         this.#env = this.#baseEnv = options.env ?? {};
         this.#strict = options.useStrict === undefined || Boolean(options.useStrict);
 
-        Reflect.defineProperty(nativeWindow, this.#ENV_KEY, {
-            get: () => {
-                return this.#env;
+        // The two keys are registered as global patches, so that they are
+        // installed and released together with the app that owns them.
+        registerGlobalPatch({
+            id: this.#ENV_KEY,
+            globalKey: this.#ENV_KEY,
+            install: (): void => {
+                Reflect.defineProperty(nativeWindow, this.#ENV_KEY, {
+                    get: () => {
+                        return this.#env;
+                    },
+                    enumerable: false,
+                    configurable: true,
+                });
             },
-            enumerable: false,
-            configurable: true,
+            restore: (): void => {
+                releaseKey(this.#ENV_KEY);
+            },
         });
 
-        Reflect.defineProperty(nativeWindow, this.#CTX_KEY, {
-            get: () => {
-                return options.global;
+        registerGlobalPatch({
+            id: this.#CTX_KEY,
+            globalKey: this.#CTX_KEY,
+            install: (): void => {
+                Reflect.defineProperty(nativeWindow, this.#CTX_KEY, {
+                    get: () => {
+                        return options.global;
+                    },
+                    enumerable: false,
+                    configurable: true,
+                });
             },
-            enumerable: false,
-            configurable: true,
+            restore: (): void => {
+                releaseKey(this.#CTX_KEY);
+            },
         });
+    }
+
+    /**
+     * Release the global keys of this evaluator.
+     *
+     * The keys stay on the host window - so that a later evaluator does not
+     * reuse them while an old evaluation may still be in flight - but they
+     * no longer hold on to the env and the shadow window of this app.
+     */
+    public dispose(): void {
+        restoreGlobalPatch(this.#ENV_KEY);
+        restoreGlobalPatch(this.#CTX_KEY);
     }
 
     public get envKey(): string {

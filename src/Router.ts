@@ -9,16 +9,11 @@ import { navigateToUrl } from './utils/navigateToUrl';
 import { EventBus } from './utils/EventBus';
 
 import { DelayedEventDispatcher } from './router/DelayedEventDispatcher';
-import { HistoryInterceptor } from './router/HistoryInterceptor';
 import { NavigationHistory } from './router/NavigationHistory';
 import { RerouteDescriptor } from './router/RerouteDescriptor';
 import type { RerouteConsumer } from './router/RerouteDescriptor';
+import { HistoryInterceptor, originalHistory } from './router/HistoryInterceptor';
 import type { RouterNavigation } from './router/types';
-
-const originalReplaceState = window.history.replaceState;
-const originalPushState = window.history.pushState;
-const originalAddEventListener = window.addEventListener;
-const originalRemoveEventListener = window.removeEventListener;
 
 export type { RouterNavigation } from './router/types';
 export { RerouteDescriptor } from './router/RerouteDescriptor';
@@ -36,11 +31,10 @@ export interface RouterEvent {
 class Router extends EventBus<RouterEvent> implements ProtectedEventEmitter<RouterEvent> {
     static #instance: Router;
 
-    public readonly originalReplaceState = originalReplaceState;
-    public readonly originalPushState = originalPushState;
-    public readonly originalAddEventListener = originalAddEventListener;
-    public readonly originalRemoveEventListener = originalRemoveEventListener;
-
+    public readonly originalReplaceState = originalHistory.replaceState;
+    public readonly originalPushState = originalHistory.pushState;
+    public readonly originalAddEventListener: typeof window.addEventListener;
+    public readonly originalRemoveEventListener: typeof window.removeEventListener;
 
     readonly #rerouteConsumers: RerouteConsumer[] = [];
 
@@ -85,6 +79,11 @@ class Router extends EventBus<RouterEvent> implements ProtectedEventEmitter<Rout
                 this.reroute(navigation);
             },
         });
+
+        // The listener APIs are captured by the dispatcher, which is the only
+        // one that patches them.
+        this.originalAddEventListener = this.#delayedEvents.originalAdd;
+        this.originalRemoveEventListener = this.#delayedEvents.originalRemove;
 
         this.install();
     }
@@ -249,8 +248,10 @@ class Router extends EventBus<RouterEvent> implements ProtectedEventEmitter<Rout
      * @param args Same parameters as history.replace.
      * @returns void
      */
-    public originalReplace(...args: Parameters<typeof originalReplaceState>): ReturnType<typeof originalReplaceState> {
-        return originalReplaceState.call(window.history, ...args);
+    public originalReplace(
+        ...args: Parameters<typeof originalHistory.replaceState>
+    ): ReturnType<typeof originalHistory.replaceState> {
+        return originalHistory.replaceState.call(window.history, ...args);
     }
 
     /**
@@ -258,8 +259,10 @@ class Router extends EventBus<RouterEvent> implements ProtectedEventEmitter<Rout
      * @param args Same parameters as history.push.
      * @returns void
      */
-    public originalPush(...args: Parameters<typeof originalPushState>): ReturnType<typeof originalPushState> {
-        return originalPushState.call(window.history, ...args);
+    public originalPush(
+        ...args: Parameters<typeof originalHistory.pushState>
+    ): ReturnType<typeof originalHistory.pushState> {
+        return originalHistory.pushState.call(window.history, ...args);
     }
 
     #cancelNavigation(navigation: RouterNavigation): void {

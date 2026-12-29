@@ -1,4 +1,5 @@
 import { Debugger } from '../utils/Debugger';
+import { registerGlobalPatch, restoreGlobalPatch } from '../utils/globalPatches';
 
 import type { RouterNavigation } from './types';
 
@@ -6,8 +7,17 @@ type RoutingEvent = HashChangeEvent | PopStateEvent;
 
 type HistoryPushOrReplace = typeof history.pushState | typeof history.replaceState;
 
-const originalReplaceState = window.history.replaceState;
-const originalPushState = window.history.pushState;
+/**
+ * The history APIs before haploid patched them.
+ *
+ * The interceptor is the only one that patches them, so this is the single
+ * source of truth for what the original was - the router re-exports it
+ * instead of capturing the globals a second time.
+ */
+export const originalHistory = {
+    pushState: window.history.pushState,
+    replaceState: window.history.replaceState,
+};
 
 export interface HistoryInterceptorOptions {
     /**
@@ -120,8 +130,27 @@ export class HistoryInterceptor extends Debugger {
         window.addEventListener('hashchange', onPopStateOrHashChange);
         this.#routingHandler = onPopStateOrHashChange;
 
-        window.history.pushState = patchedUpdateState(originalPushState, 'history.pushState');
-        window.history.replaceState = patchedUpdateState(originalReplaceState, 'history.replaceState');
+        // The patches are registered, so that the footprint of haploid on
+        // the host window is enumerable and reversible.
+        registerGlobalPatch({
+            id: 'history.pushState',
+            install: (): void => {
+                window.history.pushState = patchedUpdateState(originalHistory.pushState, 'history.pushState');
+            },
+            restore: (): void => {
+                window.history.pushState = originalHistory.pushState;
+            },
+        });
+
+        registerGlobalPatch({
+            id: 'history.replaceState',
+            install: (): void => {
+                window.history.replaceState = patchedUpdateState(originalHistory.replaceState, 'history.replaceState');
+            },
+            restore: (): void => {
+                window.history.replaceState = originalHistory.replaceState;
+            },
+        });
     }
 
     /**
@@ -135,7 +164,7 @@ export class HistoryInterceptor extends Debugger {
             this.#routingHandler = null;
         }
 
-        window.history.pushState = originalPushState;
-        window.history.replaceState = originalReplaceState;
+        restoreGlobalPatch('history.pushState');
+        restoreGlobalPatch('history.replaceState');
     }
 }
