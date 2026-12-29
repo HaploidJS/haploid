@@ -2,6 +2,7 @@ import { SyncBailHook, AsyncSeriesHook, AsyncSeriesBailHook, AsyncSeriesWaterfal
 import type { AppOptions, LifecycleFns, AppTimeouts, ChromeOptions, OptionsFromResolving } from './Def';
 import { AppError } from './AppError';
 import { decideAfterWait, assertNotInterrupted, DirectiveName } from './AppCoordinator';
+import { firstInFlight, secondInFlight, type InFlightWork } from './InFlightWork';
 import { getUniversalAppLoadAtomic } from './load-atomic';
 import { Lifecycle, LifecycleAPI } from './Lifecycle';
 import { ScriptNode, StyleNode } from './node/';
@@ -160,11 +161,12 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
 {
     #internalState: AppState = AppState.NOT_LOADED;
 
-    #startingPromise: Promise<void> | null = null;
-    #stoppingPromise: Promise<void> | null = null;
-    #updatingPromise: Promise<void> | null = null;
-    #unloadingPromise: Promise<void> | null = null;
-
+    readonly #work: InFlightWork = {
+        starting: null,
+        stopping: null,
+        updating: null,
+        unloading: null,
+    };
 
     readonly #lifecycle: Lifecycle<CustomProps>;
 
@@ -345,9 +347,7 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
 
     public get isUnloaded(): boolean {
         return (
-            AppDirective.UNLOAD === this.#latestDirective &&
-            !this.#unloadingPromise &&
-            this.state === AppState.NOT_LOADED
+            AppDirective.UNLOAD === this.#latestDirective && !this.#work.unloading && this.state === AppState.NOT_LOADED
         );
     }
 
@@ -473,58 +473,18 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
             throw Error(`${this} starting cancelled by ${this.#latestDirective}.`);
         };
 
-        // First check #updatingPromise, if it exists, we're sure other promises never exist.
-        if (this.#updatingPromise) {
-            debug('Wait for #updatingPromise to finish up.');
-            // Wait for updating to finish up, then try to start.
-            // Generally speaking, app in updating state is already started,
-            // but updating can make app broken somehow, starting may still fail.
-            return promiseIgnoreCatch(this.#updatingPromise).then(waitToStart);
+        // The order in which the in-flight work is waited for is a table, see
+        // `InFlightWork`: it is the only place that knows which promise wins.
+        const inFlight = firstInFlight('start', this.#work);
+
+        if (inFlight) {
+            debug('Wait for the in-flight work to finish up.');
+            // The previous work may have been interrupted, so we can't trust
+            // it: the directive is decided again after the wait.
+            return promiseIgnoreCatch(inFlight).then(waitToStart);
         }
 
-        // #startingPromise and #stoppingPromise can exist in the same time,
-        // ⚠️ which one should be checked first?
-        //
-        // start-----------|
-        // stop-------------------|
-        // start           o------o
-        //
-        // start-----------|
-        // stop-------------------|
-        // start                  o
-        //
-        // start------------------|
-        // stop------------|
-        // start                  o
-        //
-        // start------------------|
-        // stop------------|
-        // start           o------o
-        //
-        // Let's see the cases above, whether checking #startingPromise first or #stoppingPromise
-        // first, the final result is the same.
-        //
-        // If they both exist, #stoppingPromise is always created during #startingPromise,
-        // and finished before #startingPromise, so checking #startPromise is a little better.
-
-        if (this.#startingPromise) {
-            debug('Wait for #startingPromise to finish up.');
-
-            // Wait for starting to finish up, then try to start again.
-            // ⚠️ The previous startingPromise may be interrupted, we can't trust it.
-            return promiseIgnoreCatch(this.#startingPromise).then(waitToStart);
-        }
-
-        if (this.#stoppingPromise) {
-            debug('Wait for #stoppingPromise to finish up.');
-
-            // Wait for stopping to finish up, then try to start.
-            // Setting #latestDirective is expected to interrupt stopping,
-            // which perhaps makes #stoppingPromise to finish up earlier.
-            return promiseIgnoreCatch(this.#stoppingPromise).then(waitToStart);
-        }
-
-        // No other promises exist now, we check the state.
+        // Nothing to wait for, we check the state.
 
         switch (this.state) {
             /* eslint-disable no-fallthrough */
@@ -629,7 +589,7 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
                 break;
         }
 
-        this.#startingPromise = promiseIgnoreCatch(this.hooks.beforestart.promise())
+        this.#work.starting = promiseIgnoreCatch(this.hooks.beforestart.promise())
             .then(() => startingPromise)
             .then(
                 () => {
@@ -690,10 +650,10 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
             )
             .finally(() => {
                 debug('Clear #startingPromise.');
-                this.#startingPromise = null;
+                this.#work.starting = null;
             });
 
-        return this.#startingPromise;
+        return this.#work.starting;
     }
 
     /**
@@ -727,20 +687,14 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
             throw Error(`${this} stopping cancelled by ${this.#latestDirective}.`);
         };
 
-        if (this.#stoppingPromise) {
-            debug('Wait for #stoppingPromise to finish up.');
-            // Wait for stopping to finish up, then try to stop again.
-            // ⚠️ The previous #stoppingPromise may be interrupted, so we can't trust it.
-            return promiseIgnoreCatch(this.#stoppingPromise).then(waitToStop);
-        }
+        // See `InFlightWork`: the order is a table.
+        const inFlight = firstInFlight('stop', this.#work);
 
-        if (this.#updatingPromise) {
-            debug('Wait for #updatingPromise to finish up.');
-
-            // Wait for updating to finish up, then try to stop.
-            // Setting #latestDirective is expected to interrupt updating,
-            // which makes #updatingPromise to finish up earlier.
-            return promiseIgnoreCatch(this.#updatingPromise).then(waitToStop);
+        if (inFlight) {
+            debug('Wait for the in-flight work to finish up.');
+            // The previous work may have been interrupted, so we can't trust
+            // it: the directive is decided again after the wait.
+            return promiseIgnoreCatch(inFlight).then(waitToStop);
         }
 
         switch (this.state) {
@@ -759,7 +713,7 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
                 // Notice that the #startingPromise may not have been finished
                 debug('Stop() is finished immediately cause state=%s can be treated as stopped.', this.state);
 
-                if (!this.#startingPromise) {
+                if (!this.#work.starting) {
                     return Promise.resolve();
                 }
 
@@ -773,7 +727,7 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
                     this.state
                 );
 
-                if (!this.#startingPromise) {
+                if (!this.#work.starting) {
                     return Promise.resolve();
                 }
 
@@ -794,16 +748,15 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
                 return Promise.resolve();
         }
 
-        // The existing of #startingPromise does not always block stopping.
-        // In fact, states beyond MOUNTING all do not have to block.
-        // The starting can still run, until it has chance to check #latestDirective.
-        if (this.#startingPromise) {
-            debug('Wait for #startingPromise to finish up.');
+        // The existing of a starting does not always block stopping. In fact,
+        // states beyond MOUNTING all do not have to block. The starting can
+        // still run, until it has chance to check the latest directive.
+        const starting = secondInFlight('stop', this.#work);
+
+        if (starting) {
+            debug('Wait for the starting work to finish up.');
             // The state may be MOUNTING/NOT_LOADED/NOT_BOOTSTRAPPED/NOT_MOUNTED here.
-            // Wait for starting to finish up, then try to stop.
-            // Setting #latestDirective is expected to interrupt starting,
-            // which makes #startingPromise to finish up earlier.
-            return promiseIgnoreCatch(this.#startingPromise).then(waitToStop);
+            return promiseIgnoreCatch(starting).then(waitToStop);
         }
 
         switch (this.state) {
@@ -818,7 +771,7 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
         // So stoppingPromise and startingPromise can exist in the same time, which brings some conflicts to handle.
         debug("Let's create #stoppingPromise.");
 
-        this.#stoppingPromise = promiseIgnoreCatch(this.hooks.beforestop.promise())
+        this.#work.stopping = promiseIgnoreCatch(this.hooks.beforestop.promise())
             .then(() => {
                 // interruptable
                 assertNotInterrupted({
@@ -869,10 +822,10 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
             )
             .finally(() => {
                 debug('Clear #stoppingPromise.');
-                this.#stoppingPromise = null;
+                this.#work.stopping = null;
             });
 
-        return this.#stoppingPromise;
+        return this.#work.stopping;
     }
 
     /**
@@ -908,27 +861,12 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
             throw Error(`${this} updating cancelled by ${this.#latestDirective}.`);
         };
 
-        if (this.#updatingPromise) {
-            debug('Wait for #updatingPromise to finish up.');
+        // See `InFlightWork`: the order is a table.
+        const inFlight = firstInFlight('update', this.#work);
 
-            // Wait for previous updating to finish up, then try to update again.
-            return promiseIgnoreCatch(this.#updatingPromise).then(waitToUpdate);
-        }
-
-        if (this.#startingPromise) {
-            debug('Wait for #startingPromise to finish up.');
-
-            // Wait for starting to finish up, then try to update.
-            return promiseIgnoreCatch(this.#startingPromise).then(waitToUpdate);
-        }
-
-        if (this.#stoppingPromise) {
-            debug('Wait for #stoppingPromise to finish up.');
-
-            // Wait for stopping to finish up, then try to update.
-            // Setting #latestDirective is expected to interrupt stopping,
-            // which makes #stoppingPromise to finish up earlier.
-            return promiseIgnoreCatch(this.#stoppingPromise).then(waitToUpdate);
+        if (inFlight) {
+            debug('Wait for the in-flight work to finish up.');
+            return promiseIgnoreCatch(inFlight).then(waitToUpdate);
         }
 
         switch (this.state) {
@@ -958,7 +896,7 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
 
         debug("Let's create #updatingPromise.");
 
-        this.#updatingPromise = promiseIgnoreCatch(this.hooks.beforeupdate.promise())
+        this.#work.updating = promiseIgnoreCatch(this.hooks.beforeupdate.promise())
             .then(() => {
                 assertNotInterrupted({
                     latestDirective: toDirectiveName(this.#latestDirective),
@@ -1000,10 +938,10 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
             })
             .finally(() => {
                 debug('Clear #updatingPromise.');
-                this.#updatingPromise = null;
+                this.#work.updating = null;
             });
 
-        return this.#updatingPromise;
+        return this.#work.updating;
     }
 
     /**
@@ -1020,22 +958,23 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
 
         this.#latestDirective = AppDirective.UNLOAD;
 
-        const otherPromise =
-            this.#unloadingPromise || this.#updatingPromise || this.#startingPromise || this.#stoppingPromise;
+        // See `InFlightWork`: the order is a table.
+        const inFlight = firstInFlight('unload', this.#work);
 
-        if (otherPromise) {
-            debug('Wait for other promise to finish up.');
+        if (inFlight) {
+            debug('Wait for other work to finish up.');
 
             // Wait for others to finish up, then try to unload.
-            return promiseIgnoreCatch(otherPromise).then(() => {
-                // Don't need to check #latestDirective because it has been locked to be UNLOAD.
+            return promiseIgnoreCatch(inFlight).then(() => {
+                // Don't need to check the latest directive because it has
+                // been locked to be UNLOAD.
                 return this.unload();
             });
         }
 
         debug("Let's create #unloadingPromise.");
 
-        this.#unloadingPromise = promiseIgnoreCatch(this.hooks.beforeunload.promise())
+        this.#work.unloading = promiseIgnoreCatch(this.hooks.beforeunload.promise())
             .then(() => {
                 this.debug('Start unloading.');
                 // The lifecycle owns the answer: an app that is suspended
@@ -1067,10 +1006,10 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
                 debug('Not loaded.');
                 this.#state = AppState.NOT_LOADED;
                 debug('Clear #unloadingPromise.');
-                this.#unloadingPromise = null;
+                this.#work.unloading = null;
             });
 
-        return this.#unloadingPromise;
+        return this.#work.unloading;
     }
 
     set #state(nextState: AppState) {
