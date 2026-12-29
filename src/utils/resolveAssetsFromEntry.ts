@@ -1,28 +1,17 @@
 import { AssetsMap, fillAssetsMap, FullAssetsMap } from '../AssetsMap';
 import type { AppEntry, JSExportType } from '../Def';
 import { baseDebugger as debug } from './Debugger';
-import { ScriptNode, StyleNode } from '../node/';
+import { ScriptNode } from '../node/';
 
 import { fetchWithTimeoutAndRetry } from '../utils/fetchWithTimeoutAndRetry';
 import { parseUri } from '../utils/navigateToUrl';
-import { buildAssetNodes } from './assets';
+import { buildAssetNodes, buildDocumentAssetNodes, type ResolvedAssets } from './assets';
 
 type Versionable<T, V> = T & { version: V };
 
 const FETCH_ENTRY_TIMEOUT = 5000;
 
-export async function resolveAssetsFromEntry(entry: AppEntry): Promise<{
-    scripts: ScriptNode[];
-    styles: StyleNode[];
-    isHTML?: boolean;
-    isJSON?: boolean;
-    isJS?: boolean;
-    headHTML?: string;
-    bodyHTML?: string;
-    title?: string;
-    lastModified?: string;
-    jsExportType?: JSExportType;
-}> {
+export async function resolveAssetsFromEntry(entry: AppEntry): Promise<ResolvedAssets> {
     debug('Call resolveAssetsFromEntry(%O).', entry);
 
     // The entry of the caller is not modified.
@@ -135,34 +124,13 @@ export async function resolveAssetsFromEntry(entry: AppEntry): Promise<{
             const documentElement = doc.documentElement;
             documentElement.innerHTML = htmlStr;
 
-            const scriptElements = Array.from(documentElement.querySelectorAll('script'));
-            const styleNodes = Array.from(documentElement.querySelectorAll('link,style'));
-
             if (debug.enabled) {
-                console.debug('<script/> queried:', scriptElements);
-                console.debug('<style/> and <link/> queried:', styleNodes);
+                console.debug('<script/> queried:', documentElement.querySelectorAll('script'));
+                console.debug('<style/> and <link/> queried:', documentElement.querySelectorAll('link,style'));
             }
 
-            const scripts: ScriptNode[] = scriptElements.map(scriptElement => {
-                const sn = ScriptNode.fromElement(scriptElement, entryHref);
-
-                debug('Create a ScriptNode: %s.', sn);
-
-                return sn;
-            });
-
-            const styles: StyleNode[] = styleNodes.map(node => {
-                let sn: StyleNode;
-                if (node.tagName.toUpperCase() === 'LINK') {
-                    sn = StyleNode.fromLinkElement(node as HTMLLinkElement, entryHref);
-                } else {
-                    sn = StyleNode.fromStyleElement(node as HTMLStyleElement, entryHref);
-                }
-
-                debug('Create a StyleNode: %s.', sn);
-
-                return sn;
-            });
+            // The nodes are built by assets.ts, like every other entry format.
+            const { scripts, styles } = buildDocumentAssetNodes(documentElement, entryHref);
 
             return {
                 isHTML: true,

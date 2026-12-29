@@ -1,5 +1,5 @@
 import type { FullAssetsMap } from '../AssetsMap';
-import type { IgnoreAsset } from '../Def';
+import type { IgnoreAsset, JSExportType } from '../Def';
 import { ScriptNode, StyleNode } from '../node';
 import { isEsmModule, selectEntryScripts } from './entryScripts';
 import { parseIgnoreAsset } from './parseIgnoreAsset';
@@ -8,6 +8,23 @@ import { toAbsolutePath } from './url';
 export type AssetNodes = {
     scripts: ScriptNode[];
     styles: StyleNode[];
+};
+
+/**
+ * What an entry resolves to.
+ *
+ * The flags say which format the entry turned out to be; the html fields are
+ * only set for an HTML entry.
+ */
+export type ResolvedAssets = AssetNodes & {
+    isHTML?: boolean;
+    isJSON?: boolean;
+    isJS?: boolean;
+    headHTML?: string;
+    bodyHTML?: string;
+    title?: string;
+    lastModified?: string;
+    jsExportType?: JSExportType;
 };
 
 /**
@@ -55,4 +72,26 @@ export function filterIgnoredAssets(nodes: AssetNodes, ignoreAsset?: IgnoreAsset
         scripts: nodes.scripts.filter(script => (script.src ? !ignore(script.src) : true)),
         styles: nodes.styles.filter(style => (style.href ? !ignore(style.href) : true)),
     };
+}
+
+/**
+ * Build the script and style nodes of an HTML document.
+ *
+ * The document is the entry's own markup, so every node is made against the
+ * url of the entry.
+ */
+export function buildDocumentAssetNodes(documentElement: HTMLElement, baseHref: string): AssetNodes {
+    const scripts = Array.from(documentElement.querySelectorAll('script')).map(scriptElement =>
+        ScriptNode.fromElement(scriptElement, baseHref)
+    );
+
+    const styles = Array.from(documentElement.querySelectorAll('link,style')).map(node => {
+        if (node.tagName.toUpperCase() === 'LINK') {
+            return StyleNode.fromLinkElement(node as HTMLLinkElement, baseHref);
+        }
+
+        return StyleNode.fromStyleElement(node as HTMLStyleElement, baseHref);
+    });
+
+    return { scripts, styles };
 }

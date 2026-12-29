@@ -18,9 +18,12 @@
 
 ## 决策
 
-1. 新增 `utils/assets.ts`，它是唯一知道"资产表怎么变成节点"的地方：
+1. 新增 `utils/assets.ts`，它是唯一知道"资产怎么变成节点"的地方：
    - `buildAssetNodes(assetsMap, baseHref?)`：选出入口脚本、决定脚本类型、把 url 绝对化；
-   - `filterIgnoredAssets(nodes, ignoreAsset?)`：丢弃被忽略的资产。
+   - `buildDocumentAssetNodes(documentElement, baseHref)`：HTML 入口的节点构造（此前在
+     `resolveAssetsFromEntry` 里另写一份）；
+   - `filterIgnoredAssets(nodes, ignoreAsset?)`：丢弃被忽略的资产；
+   - `ResolvedAssets`：一个入口解析结果的类型名（此前是 10 字段匿名类型）。
 2. 两条路径都走它。相对 url 的基准显式化：**入口的资产以入口的 url 为基准，宿主给的
    资产表以宿主页面的 url 为基准**。
 3. `resolveAssetsFromEntry` 不再改写调用方的 `entry`；`entry.url` 的 trim 变成局部值。
