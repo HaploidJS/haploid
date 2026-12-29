@@ -3,7 +3,7 @@ import { AsyncSeriesBailHook } from './tapable/index';
 import { setupAppLoadAtomic } from './load-atomic';
 import { getUniversalDevTool } from './DevTool';
 import { createActivationArbiter } from './utils/ActivationArbiter';
-import type { RerouteDescriptor } from './router/RerouteDescriptor';
+import type { RouterNavigation } from './router/types';
 import { App, AppAPI, AppState } from './App';
 import type { AppPlugin } from './Plugin';
 import type { AppOptions } from './Def';
@@ -54,9 +54,9 @@ interface ContainerBaseOptions {
 export type ActivationRequest = {
     /**
      * Where the activation comes from: a description for a manual
-     * activation, the navigation descriptor for a routed one.
+     * activation, the navigation for a routed one.
      */
-    source: string | RerouteDescriptor;
+    source: string | RouterNavigation;
     /**
      * Called when the root DOM is ready for the activated app.
      */

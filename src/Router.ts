@@ -2,22 +2,19 @@ import { __HAPLOID_ROUTER__, HAPLOID_ROUTER_VERSION, UNDER_TEST } from './consta
 
 import { ProtectedEventEmitter } from './utils/ProtectedEventEmitter';
 import { createUniversalFactory } from './utils/createUniversalFactory';
-import { OneVoteVeto } from './utils/OneVoteVeto';
-import { Counter } from './utils/Counter';
 import { DeadLoopDetector } from './utils/DeadLoopDetector';
 import { navigateToUrl } from './utils/navigateToUrl';
 import { EventBus } from './utils/EventBus';
+import { MinesweeperQueue } from './MinesweeperQueue';
 
 import { DelayedEventDispatcher } from './router/DelayedEventDispatcher';
-import { NavigationHistory } from './router/NavigationHistory';
-import { RerouteDescriptor } from './router/RerouteDescriptor';
-import type { RerouteConsumer } from './router/RerouteDescriptor';
 import { HistoryInterceptor, originalHistory } from './router/HistoryInterceptor';
+import { NavigationCycle } from './router/NavigationCycle';
+import type { RerouteConsumer } from './router/RerouteConsumer';
 import type { RouterNavigation } from './router/types';
 
 export type { RouterNavigation } from './router/types';
-export { RerouteDescriptor } from './router/RerouteDescriptor';
-export type { RerouteConsumer } from './router/RerouteDescriptor';
+export type { RerouteConsumer, RerouteDecision, RerouteContext, NavigationOutcome } from './router/RerouteConsumer';
 
 export interface RouterEvent {
     deadloopdetect: void;
@@ -25,8 +22,8 @@ export interface RouterEvent {
 
 /**
  * Public router facade. The routing machinery lives in `./router/*`:
- * history patching (HistoryInterceptor), cancellable history (NavigationHistory)
- * and deferred event dispatch (DelayedEventDispatcher).
+ * history patching (HistoryInterceptor), the protocol of one navigation
+ * (NavigationCycle) and deferred event dispatch (DelayedEventDispatcher).
  */
 class Router extends EventBus<RouterEvent> implements ProtectedEventEmitter<RouterEvent> {
     static #instance: Router;
@@ -40,7 +37,7 @@ class Router extends EventBus<RouterEvent> implements ProtectedEventEmitter<Rout
 
     readonly #deadLoopDetector = new DeadLoopDetector<string>();
 
-    readonly #history: NavigationHistory;
+    readonly #history: MinesweeperQueue<RouterNavigation>;
 
     readonly #delayedEvents = new DelayedEventDispatcher();
 
@@ -53,21 +50,23 @@ class Router extends EventBus<RouterEvent> implements ProtectedEventEmitter<Rout
             throw Error('Create router only once.');
         }
 
-        this.#history = new NavigationHistory({
-            newUrl: window.location.href,
-            newState: window.history.state,
-            oldUrl: window.location.href,
-            oldState: window.history.state,
-            isCanceled: false,
-        });
+        this.#history = new MinesweeperQueue<RouterNavigation>([
+            {
+                newUrl: window.location.href,
+                newState: window.history.state,
+                oldUrl: window.location.href,
+                oldState: window.history.state,
+                isCanceled: false,
+            },
+        ]);
 
         this.#interceptor = new HistoryInterceptor({
-            getCurrentEntry: (): RouterNavigation => this.#history.current(),
+            getCurrentEntry: (): RouterNavigation => this.#history.top,
             smellsLikeDead: (url: string): boolean => this.#deadLoopDetector.smellsLikeDead(url),
             onDeadLoop: (): void => this.emit('deadloopdetect', undefined),
             onNavigation: (navigation: RouterNavigation): void => {
                 // A new navigation is pushed, but it may be cancelled later.
-                this.#history.record(navigation);
+                this.#history.add(navigation);
 
                 this.debug('Received new url(%s) or state(%O).', navigation.newUrl, navigation.newState);
 
@@ -175,56 +174,29 @@ class Router extends EventBus<RouterEvent> implements ProtectedEventEmitter<Rout
         this.debug('reroute(%O).', routerNavigation);
         const navigation: RouterNavigation = routerNavigation || {
             // Not a real navigation.
-            // It cannot be cancelled because it's not in #historyQ.
+            // It cannot be cancelled because it's not in the history queue.
             oldState: this.#history.top.newState,
             oldUrl: this.#history.top.newUrl,
             newState: this.#history.top.newState,
             newUrl: this.#history.top.newUrl,
         };
 
-        const consumersLen = this.#rerouteConsumers.length;
-
-        const cancelOneVoteVeto = new OneVoteVeto<string>(consumersLen);
-        const domReadyCounter = new Counter(consumersLen);
-
-        this.#rerouteConsumers.forEach(consumer => {
-            const cancelOneVoteVetoController = cancelOneVoteVeto.getNextController();
-            const domReadyCounterController = domReadyCounter.getNextController();
-
-            // Trying to be voted, but cannot be sure.
-            Promise.resolve(
-                consumer.accept(
-                    new RerouteDescriptor(navigation, cancelOneVoteVetoController, domReadyCounterController)
-                )
-            ).then(
-                () => {
-                    cancelOneVoteVetoController.pass();
-                },
-                err => {
-                    this.debug('Encounter consumer error %O.', err);
-                    cancelOneVoteVetoController.pass();
-                    domReadyCounterController.count();
+        // The protocol of this navigation: ask the consumers, then let the
+        // events go on (or not) once the DOM is ready.
+        const cycle = new NavigationCycle({
+            navigation,
+            consumers: [...this.#rerouteConsumers],
+            events: this.#delayedEvents,
+            onDecided: (outcome): void => {
+                // Veto from any consumer makes this navigation cancelled.
+                if (outcome.vetoed) {
+                    this.#cancelNavigation(navigation);
+                    return;
                 }
-            );
-        });
 
-        // Veto from any consumer makes this navigation cancelled.
-        cancelOneVoteVeto.isFinalVetoed().then(vetoed => {
-            if (vetoed === true) {
-                this.#cancelNavigation(navigation);
-
-                if (navigation.event) {
-                    this.debug('Remove a vetoed event %O.', navigation.event);
-                    this.#delayedEvents.discard(navigation.event); // This is not necessary, the cancelled events will not be fired anyway.
-                }
-            } else {
                 this.#confirmNavigation(navigation);
 
-                if (navigation.event) {
-                    this.#delayedEvents.approve(navigation.event);
-                }
-
-                const redirectUrls = vetoed;
+                const redirectUrls = outcome.redirectUrls;
 
                 if (redirectUrls.length > 1) {
                     console.warn('Multiple redirectUrls in conflict:', redirectUrls);
@@ -232,14 +204,11 @@ class Router extends EventBus<RouterEvent> implements ProtectedEventEmitter<Rout
                     this.debug('Execute redirecting to %s.', redirectUrls[0]);
                     navigateToUrl(redirectUrls[0]);
                 }
-            }
+            },
         });
 
-        // DOM ready must come after all voted.
-        domReadyCounter.whenReached().then(() => {
-            if (navigation.event) {
-                this.#delayedEvents.flushUntil(navigation.event);
-            }
+        cycle.run().catch(err => {
+            this.debug('Encounter error in navigation cycle %O.', err);
         });
     }
 
@@ -266,7 +235,7 @@ class Router extends EventBus<RouterEvent> implements ProtectedEventEmitter<Rout
     }
 
     #cancelNavigation(navigation: RouterNavigation): void {
-        if (!this.#history.cancel(navigation)) {
+        if (!this.#history.cancelElement(navigation)) {
             this.debug(
                 'Cannot cancelNavigation(%O), it may not exist in queue or not at the top of queue.',
                 navigation
@@ -298,7 +267,7 @@ class Router extends EventBus<RouterEvent> implements ProtectedEventEmitter<Rout
     }
 
     #confirmNavigation(navigation: RouterNavigation): void {
-        this.#history.confirm(navigation);
+        this.#history.confirmElement(navigation);
     }
 }
 

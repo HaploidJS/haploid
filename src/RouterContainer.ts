@@ -1,4 +1,4 @@
-import { getUniversalRouter, RouterNavigation, RerouteDescriptor, RerouteConsumer, Router } from './Router';
+import { getUniversalRouter, RouterNavigation, RerouteConsumer, RerouteContext, Router } from './Router';
 import { ActivityFn, Activity, AppLocation } from './Def';
 import { Container } from './Container';
 import { App } from './App';
@@ -97,15 +97,14 @@ export class RouterContainer<
      */
     #navigationArbiter = createActivationArbiter<string | null>();
 
-    private async checkAppActivity(descriptor: RerouteDescriptor): Promise<void> {
-        const { navigation, cancelOneVoteVeto } = descriptor;
+    private async checkAppActivity(navigation: RouterNavigation, context: RerouteContext): Promise<void> {
         const navigationToken = this.#navigationArbiter.reserve();
         let cancelNavigation = false;
         let redirectUrl: string | undefined = undefined;
 
         const urlpath = location.href.replace(location.origin, '');
 
-        this.debug('Call checkAppActivity(%O) under %s, current apps: %O.', descriptor.navigation, urlpath, this.apps);
+        this.debug('Call checkAppActivity(%O) under %s, current apps: %O.', navigation, urlpath, this.apps);
 
         // 💡 Make sure NO asynchronous operation before this line.
         const appToBeActivated = this.#searchAppByLocation(window.location);
@@ -137,15 +136,24 @@ export class RouterContainer<
 
         this.debug('Is %s trying to cancel navigation? %s.', appToBeActivated?.name, cancelNavigation);
 
-        const vetoed = await (cancelNavigation ? cancelOneVoteVeto.veto() : cancelOneVoteVeto.pass(redirectUrl));
+        // Say what this container decides about the navigation.
+        context.vote(cancelNavigation ? { veto: true } : redirectUrl ? { redirectUrl } : {});
+
+        // Wait for the outcome of the navigation: a veto by another consumer
+        // must not let the app be activated.
+        const outcome = await context.outcome;
 
         // Being vetoed means this navigation(if exists) is cancelled and has been removed from queue.
         // And its event will never be fired.
-        if (vetoed === true) {
+        if (outcome.vetoed) {
             this.debug('%O is vetoed, cancel activating %s.', navigation, appToBeActivated?.name);
             return;
-        } else if (vetoed.length === 1) {
-            this.debug('Someone wants to redirect to %s, cancel activating %s.', vetoed[0], appToBeActivated?.name);
+        } else if (outcome.redirectUrls.length === 1) {
+            this.debug(
+                'Someone wants to redirect to %s, cancel activating %s.',
+                outcome.redirectUrls[0],
+                appToBeActivated?.name
+            );
             return;
         }
 
@@ -160,10 +168,10 @@ export class RouterContainer<
         this.#navigationArbiter.confirm(navigationToken);
 
         this.activateAppByName(appToBeActivated?.name ?? null, {
-            source: descriptor,
+            source: navigation,
             // The navigation may go on once the root DOM is ready.
             onRootReady: (): void => {
-                descriptor.domReadyCounter.count();
+                context.domReady();
             },
         }).catch(err => {
             if (appToBeActivated?.name) {
@@ -173,7 +181,8 @@ export class RouterContainer<
     }
 
     #consumer: RerouteConsumer = {
-        accept: (descriptor: RerouteDescriptor): Promise<unknown> => this.checkAppActivity(descriptor),
+        accept: (navigation: RouterNavigation, context: RerouteContext): Promise<void> =>
+            this.checkAppActivity(navigation, context),
     };
 
     #router: Router | undefined = undefined;

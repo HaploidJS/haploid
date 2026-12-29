@@ -1,17 +1,13 @@
 import { Debugger } from '../utils/Debugger';
 import { registerGlobalPatch, restoreGlobalPatch } from '../utils/globalPatches';
 
+import type { CancelableEventRecord } from './types';
 
 export type RouteEventName = 'popstate' | 'hashchange';
 
 type RoutingEvent = HashChangeEvent | PopStateEvent;
 
 const ROUTING_EVENT_NAMES: ReadonlyArray<string> = ['popstate', 'hashchange'];
-
-interface DelayedEventRecord {
-    event: RoutingEvent;
-    isCanceled?: boolean;
-}
 
 /**
  * Captures listeners registered for routing events and replays them in order
@@ -21,7 +17,7 @@ interface DelayedEventRecord {
  * consumers can veto a navigation before the app reacts.
  */
 export class DelayedEventDispatcher extends Debugger {
-    #sequence: DelayedEventRecord[] = [];
+    #sequence: CancelableEventRecord[] = [];
 
     readonly #originalAdd: typeof window.addEventListener;
 

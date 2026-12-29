@@ -48,8 +48,7 @@ export type { DevTool } from './DevTool';
 export { Atomic, getUniversalAtomic } from './Atomic';
 export { getUniversalRouter } from './Router';
 export type { Router } from './Router';
-export { RerouteDescriptor } from './Router';
-export type { RerouteConsumer, RouterNavigation } from './Router';
+export type { RerouteConsumer, RerouteDecision, RerouteContext, NavigationOutcome, RouterNavigation } from './Router';
 export { getUniversalGlobalExportResolver } from './GlobalExportResolver';
 export type { GlobalExportResolver } from './GlobalExportResolver';
 

@@ -12,8 +12,9 @@
 ## 决策
 
 1. **入口导出的类型所引用的每一个类型名，都必须能从入口 import。**
-   当前缺失的 `AppDirective`、`AppError`、`RerouteDescriptor`、`RerouteConsumer`、
-   `RouterNavigation` 补齐。
+   当前缺失的 `AppDirective`、`AppError`、`RerouteConsumer`、`RerouteDecision`、
+   `RerouteContext`、`NavigationOutcome`、`RouterNavigation`、`IgnoreAsset`、
+   `AppEntry`、`EntryType` 补齐。
 2. `App` 具体类仍然只以 type 导出（它是容器内部面，见 ADR-0007）；
    `AppDirective` 是 enum，作为值导出。
 3. 用一条 spec 钉住这条规则：`src/__tests__/PublicSurface.spec.ts` 从入口导入这些
