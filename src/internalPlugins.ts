@@ -14,6 +14,12 @@ import { createPreloadPlugin } from './plugins/PreloadPlugin';
  * This is the single source of truth for that list: Container consumes it and
  * the package entry only imports this module for its side effects (module
  * augmentation plus bundle reachability).
+ *
+ * ⚠️ The order is a contract, not an accident: the plugins tap bail hooks, so
+ * the first one that answers wins. `LoadFromAssetsMapPlugin` before
+ * `LoadFromEntryPlugin` is what makes "an app with both an assetsMap and an
+ * entry uses the assetsMap" true (ADR-0014). Container prepends the user
+ * plugins, so a user plugin tapping the same hook outranks both.
  */
 export function createInternalPlugins<AdditionalOptions, CustomProps>(
     root: Element | string
