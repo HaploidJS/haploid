@@ -92,7 +92,24 @@ function createLifecycleHooks<T>(): LifecycleHooks<T> {
 export interface LifecycleAPI<CustomProps> {
     hooks: LifecycleHooks<CustomProps>;
     get customProps(): CustomProps;
-    get history(): LifecycleHistory[];
+    get history(): readonly LifecycleHistory[];
+    /**
+     * Whether the app has been mounted at least once, no matter how many
+     * times it has been unmounted since.
+     *
+     * This is the single source of truth for "has this app ever been
+     * mounted?" - the keep-alive plugins and the app itself must not keep
+     * their own copies of the answer.
+     */
+    get hasEverMounted(): boolean;
+    /**
+     * Whether a mount is still outstanding, i.e. a mount has been recorded
+     * and no successful unmount happened after it.
+     *
+     * An app that is suspended (keep-alive) still holds an outstanding
+     * mount, so unloading it must unmount for real.
+     */
+    get needsUnmount(): boolean;
     readonly fns: {
         call: (
             fnName: keyof LifecycleFns<CustomProps>,
@@ -137,6 +154,8 @@ export class Lifecycle<CustomProps> extends Debugger implements ProtectedEventEm
     readonly #fixedProps: FixedLifecycleProps;
 
     readonly #history: LifecycleHistory[] = [];
+
+    #hasEverMounted = false;
 
     declare public readonly hooks: LifecycleHooks<CustomProps>;
 
@@ -201,6 +220,33 @@ export class Lifecycle<CustomProps> extends Debugger implements ProtectedEventEm
         return this.#fns;
     }
 
+    /**
+     * Whether the app has been mounted at least once.
+     */
+    public get hasEverMounted(): boolean {
+        return this.#hasEverMounted;
+    }
+
+    /**
+     * Whether a mount is still outstanding, i.e. a mount has been recorded
+     * and no successful unmount happened after it.
+     */
+    public get needsUnmount(): boolean {
+        for (let i = this.#history.length - 1; i >= 0; --i) {
+            const item = this.#history[i];
+
+            if (item.name === 'unmount' && item.status === 'success') {
+                return false;
+            }
+
+            if (item.name === 'mount') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public updateFixedProps(fixedProps: Omit<FixedLifecycleProps, 'name'>): void {
         Object.assign(this.#fixedProps, fixedProps);
     }
@@ -246,7 +292,9 @@ export class Lifecycle<CustomProps> extends Debugger implements ProtectedEventEm
     public get api(): LifecycleAPI<CustomProps> {
         const getCustomProps = (): CustomProps => this.customProps;
         const getFns = (): LifecycleFns<CustomProps> | null => this.fns;
-        const getHistory = (): LifecycleHistory[] => this.#history;
+        const getHistory = (): readonly LifecycleHistory[] => this.#history.map(item => ({ ...item }));
+        const getHasEverMounted = (): boolean => this.hasEverMounted;
+        const getNeedsUnmount = (): boolean => this.needsUnmount;
 
         if (!this.#apiInstance) {
             this.#apiInstance = Object.freeze({
@@ -254,8 +302,14 @@ export class Lifecycle<CustomProps> extends Debugger implements ProtectedEventEm
                 get customProps(): CustomProps {
                     return getCustomProps();
                 },
-                get history(): LifecycleHistory[] {
+                get history(): readonly LifecycleHistory[] {
                     return getHistory();
+                },
+                get hasEverMounted(): boolean {
+                    return getHasEverMounted();
+                },
+                get needsUnmount(): boolean {
+                    return getNeedsUnmount();
                 },
                 fns: Object.freeze({
                     call: (
@@ -315,6 +369,10 @@ export class Lifecycle<CustomProps> extends Debugger implements ProtectedEventEm
             if ('undefined' === typeof (await this.hooks.mount.promise())) {
                 await this.#callLifecycleFn('mount', this.customProps);
             }
+
+            // The mount stage succeeded, no matter whether the default
+            // lifecycle fns ran or a bail hook took the stage over.
+            this.#hasEverMounted = true;
         } catch (error: unknown) {
             await promiseIgnoreCatch(this.hooks.mounterror.promise(error as AppError));
             throw error;

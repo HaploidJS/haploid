@@ -1059,20 +1059,9 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
         this.#unloadingPromise = promiseIgnoreCatch(this.hooks.beforeunload.promise())
             .then(() => {
                 this.debug('Start unloading.');
-                let needUnmount = false;
-                const history = this.lifecycle.history;
-                for (let i = history.length - 1; i >= 0; --i) {
-                    const item = history[i];
-                    if (item.name === 'unmount' && item.status === 'success') {
-                        break;
-                    }
-
-                    if (item.name === 'mount') {
-                        // If ever mount, unmount anyway
-                        needUnmount = true;
-                        break;
-                    }
-                }
+                // The lifecycle owns the answer: an app that is suspended
+                // (keep-alive) still holds an outstanding mount.
+                const needUnmount = this.lifecycle.needsUnmount;
 
                 this.#state = AppState.UNLOADING;
                 return promiseIgnoreCatch(
