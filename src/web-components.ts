@@ -44,7 +44,6 @@ const APP_EVENT_MIRROR: { [K in keyof AppEvent]: (payload: AppEvent[K]) => unkno
     updateerror: error => error,
     beforeunload: () => ({}),
     afterunload: () => ({}),
-    unloaderror: error => error,
 };
 
 /**

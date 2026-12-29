@@ -3,7 +3,7 @@ import { AsyncSeriesBailHook, AsyncSeriesHook } from './tapable/index';
 import type { AppError } from './AppError';
 
 import { ProtectedEventEmitter } from './utils/ProtectedEventEmitter';
-import { EventBus, bridgeHooksToEvents } from './utils/EventBus';
+import { EventBus, bridgeHooksToEvents, type HookEventTable } from './utils/EventBus';
 import { validateLifecycleFn } from './utils/validateLifecycleFn';
 import { promiseIgnoreCatch } from './utils/promiseIgnoreCatch';
 import { asyncSequence } from './utils/asyncSequence';
@@ -61,6 +61,28 @@ export type LifecycleHooks<CustomProps> = {
     mount: AsyncSeriesBailHook<void, unknown>;
     unmount: AsyncSeriesBailHook<void, unknown>;
     update: AsyncSeriesBailHook<{ props: CustomProps }, unknown>;
+};
+
+/**
+ * The hooks that are also events, one row per hook.
+ */
+const LIFECYCLE_HOOK_EVENTS: HookEventTable<LifecycleHooks<unknown>, LifecycleEvent> = {
+    beforebootstrap: 'beforebootstrap',
+    afterbootstrap: 'afterbootstrap',
+    bootstraperror: 'bootstraperror',
+    beforemount: 'beforemount',
+    aftermount: 'aftermount',
+    mounterror: 'mounterror',
+    beforeunmount: 'beforeunmount',
+    afterunmount: 'afterunmount',
+    unmounterror: 'unmounterror',
+    beforeupdate: 'beforeupdate',
+    afterupdate: 'afterupdate',
+    updateerror: 'updateerror',
+    bootstrap: null,
+    mount: null,
+    unmount: null,
+    update: null,
 };
 
 function createLifecycleHooks<T>(): LifecycleHooks<T> {
@@ -171,12 +193,13 @@ export class Lifecycle<CustomProps> extends EventBus<LifecycleEvent> implements 
             configurable: false,
         });
 
-        bridgeHooksToEvents<LifecycleEvent>(
+        bridgeHooksToEvents(
             this.hooks,
             (event, payload): void => {
                 this.emit(event, payload);
             },
-            String(this)
+            String(this),
+            LIFECYCLE_HOOK_EVENTS
         );
     }
 

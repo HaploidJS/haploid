@@ -207,20 +207,17 @@ describe(`hooks-break`, () => {
         expect(afterunload).toHaveBeenCalledTimes(1);
     });
 
-    it.skip(`unloaderror doesn't break down`, async () => {
-        const unloaderror = jest.fn();
+    it(`a broken listener of an event does not break down the emitter`, async () => {
         const app = createApp({
             mount: jest.fn(),
             unmount: jest.fn(),
         });
 
-        app.hooks.updateerror.tapPromise('test', () => {
-            unloaderror();
-            return Promise.reject(Error('mock error'));
+        // A listener that throws is swallowed: events never break the emitter.
+        app.on('afterstart', () => {
+            throw Error('mock listener error');
         });
-        await app.start();
 
-        await expect(app.unload()).rejects.toThrow('update error');
-        expect(unloaderror).toHaveBeenCalledTimes(1);
+        await expect(app.start()).resolves.toBeUndefined();
     });
 });

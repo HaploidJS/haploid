@@ -74,26 +74,40 @@ export abstract class EventBus<Events extends EventMap> extends Debugger impleme
 }
 
 /**
+ * Which hooks are also events.
+ *
+ * One row per hook: a hook that maps to an event is emitted under that event
+ * name when it fires, a hook that maps to null is not. The type is what makes
+ * the table trustworthy - a hook without an event twin cannot be given an
+ * event name, and a new hook forces a new row.
+ */
+export type HookEventTable<Hooks extends object, Events extends EventMap> = {
+    [K in keyof Hooks]: K extends keyof Events ? K : null;
+};
+
+/**
  * Forward the hooks that have a public event twin to the event bus.
  *
- * A hook named "before*", "after*" or "*error" has an event of the same
- * name; the rule lives here so that adding an event does not mean
- * remembering to add the bridge again.
+ * The table says which hooks are bridged, so the correspondence is read in
+ * one place instead of being inferred from a naming convention.
  */
-export function bridgeHooksToEvents<Events extends EventMap>(
-    hooks: Record<string, unknown>,
+export function bridgeHooksToEvents<Hooks extends object, Events extends EventMap>(
+    hooks: Hooks,
     emit: (event: keyof Events, payload: Events[keyof Events]) => void,
-    debugName: string
+    debugName: string,
+    table: HookEventTable<Hooks, Events>
 ): void {
-    for (const key of Object.keys(hooks)) {
-        if (!/(^before|^after|error$)/.test(key)) {
+    for (const hookName of Object.keys(table) as Array<keyof Hooks>) {
+        const eventName = table[hookName];
+
+        if (null === eventName) {
             continue;
         }
 
-        const hook = hooks[key] as { tap(name: string, fn: (arg: unknown) => void): void };
+        const hook = hooks[hookName] as { tap(name: string, fn: (arg: unknown) => void): void };
 
         hook.tap(debugName, (arg: unknown): void => {
-            emit(key as keyof Events, arg as Events[keyof Events]);
+            emit(eventName as keyof Events, arg as Events[keyof Events]);
         });
     }
 }
