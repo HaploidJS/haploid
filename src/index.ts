@@ -4,8 +4,9 @@
 import './internalPlugins';
 
 export type { App, AppAPI, AppHooks } from './App';
-export { AppState } from './App';
+export { AppState, AppDirective } from './App';
 export type { AppEvent } from './App';
+export { AppError } from './AppError';
 export type { LifecycleEvent, LifecycleHistory } from './Lifecycle';
 export { SKIP_DEFAULT_LIFECYCLE } from './Lifecycle';
 export type { Lifecycle, LifecycleAPI } from './Lifecycle';
@@ -43,6 +44,8 @@ export type { DevTool } from './DevTool';
 export { Atomic, getUniversalAtomic } from './Atomic';
 export { getUniversalRouter } from './Router';
 export type { Router } from './Router';
+export { RerouteDescriptor } from './Router';
+export type { RerouteConsumer, RouterNavigation } from './Router';
 export { getUniversalGlobalExportResolver } from './GlobalExportResolver';
 export type { GlobalExportResolver } from './GlobalExportResolver';
 
