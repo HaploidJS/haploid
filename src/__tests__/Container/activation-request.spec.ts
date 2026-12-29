@@ -88,6 +88,29 @@ describe('activation request', () => {
         expect(sources).toStrictEqual(['manual(foo)']);
     });
 
+    it('tells the caller when a tap of the hook throws', async () => {
+        const onRootReady = jest.fn();
+
+        container.registerApps([
+            {
+                name: 'foo',
+                lifecycle: {
+                    mount: async (): Promise<void> => {},
+                    unmount: async (): Promise<void> => {},
+                },
+            },
+        ]);
+
+        // A host plugin may tap the hook and fail; the root is ready anyway.
+        container.hooks.afterrootready.tapPromise('broken', async () => {
+            throw Error('mock error');
+        });
+
+        await expect(container.activate('foo', { source: 'manual(foo)', onRootReady })).rejects.toThrow('mock error');
+
+        expect(onRootReady).toHaveBeenCalledTimes(1);
+    });
+
     it('works without an onRootReady callback', async () => {
         container.registerApps([
             {

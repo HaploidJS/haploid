@@ -410,9 +410,10 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
                 // If this stop() is interrupted, the next starting must be after this "then".
                 // If the starting ignored by this stop() exists, it should be interrupted after this "then".
                 // Whatever, in this "then" function, DOM is ready.
-                return this.hooks.afterrootready.promise({ source }).then(() => {
-                    // The root is ready: tell the caller that asked for this
-                    // activation, so that it can let the navigation go on.
+                return this.hooks.afterrootready.promise({ source }).finally(() => {
+                    // The root is ready whether or not a tap threw: tell the
+                    // caller that asked for this activation, so that the
+                    // navigation it belongs to is never left waiting.
                     request.onRootReady?.();
                 });
             })

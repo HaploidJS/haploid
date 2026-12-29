@@ -50,7 +50,9 @@ export type RerouteContext = {
      * Tell the router that the DOM is ready for the new app.
      *
      * The delayed events of the navigation are fired once every consumer
-     * has reported it.
+     * that lets the navigation go on has reported it. A consumer that asks
+     * for a redirect is reported for; one that lets the navigation go on
+     * and never reports holds its events back.
      */
     domReady(): void;
 };
