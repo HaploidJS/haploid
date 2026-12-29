@@ -26,20 +26,22 @@ export type NavigationCycleOptions = {
 };
 
 /**
- * Waits for a number of reports.
+ * Waits for one report per consumer.
  *
- * The navigation is ready when every consumer has reported that the DOM is
- * ready for the new app.
+ * A report is idempotent - the first one for a consumer counts - so a
+ * consumer and the cycle itself may both report for it. That is what makes
+ * the guarantee hold: an approved navigation is flushed once every consumer
+ * has either acted or made it clear that it will not.
  */
 class Readiness {
-    readonly #expected: number;
+    readonly #reported: boolean[];
     readonly #promise: Promise<void>;
 
-    #reported = 0;
+    #count = 0;
     #resolve: (() => void) | null = null;
 
     constructor(expected: number) {
-        this.#expected = expected;
+        this.#reported = new Array<boolean>(expected).fill(false);
         this.#promise = new Promise<void>(resolve => {
             this.#resolve = resolve;
         });
@@ -51,10 +53,15 @@ class Readiness {
         }
     }
 
-    public report(): void {
-        this.#reported += 1;
+    public report(index: number): void {
+        if (this.#reported[index]) {
+            return;
+        }
 
-        if (this.#reported >= this.#expected) {
+        this.#reported[index] = true;
+        this.#count += 1;
+
+        if (this.#count >= this.#reported.length) {
             this.#resolve?.();
             this.#resolve = null;
         }
@@ -116,9 +123,9 @@ export class NavigationCycle extends Debugger {
     public async run(): Promise<void> {
         // The consumers are asked concurrently. They vote, and the ones that
         // care wait for the outcome before they act.
-        for (const consumer of this.#consumers) {
-            this.#askConsumer(consumer);
-        }
+        this.#consumers.forEach((consumer, index) => {
+            this.#askConsumer(consumer, index);
+        });
 
         const outcome = await this.#outcome;
 
@@ -132,6 +139,11 @@ export class NavigationCycle extends Debugger {
 
         this.#onDecided(outcome);
 
+        if (outcome.vetoed) {
+            // The event was discarded: there is nothing to fire.
+            return;
+        }
+
         // The delayed events wait for the DOM to be ready.
         await this.#readiness.allReported;
 
@@ -140,7 +152,7 @@ export class NavigationCycle extends Debugger {
         }
     }
 
-    async #askConsumer(consumer: RerouteConsumer): Promise<void> {
+    async #askConsumer(consumer: RerouteConsumer, index: number): Promise<void> {
         let voted = false;
 
         const context: RerouteContext = {
@@ -151,11 +163,11 @@ export class NavigationCycle extends Debugger {
                 }
 
                 voted = true;
-                this.#vote(decision);
+                this.#vote(decision, index);
             },
             outcome: this.#outcome,
             domReady: (): void => {
-                this.#readiness.report();
+                this.#readiness.report(index);
             },
         };
 
@@ -166,17 +178,23 @@ export class NavigationCycle extends Debugger {
 
             // A broken consumer neither vetoes the navigation nor holds its
             // events back.
-            this.#readiness.report();
+            this.#readiness.report(index);
         }
 
         if (!voted) {
             // A consumer that says nothing lets the navigation go on.
-            this.#vote({});
+            this.#vote({}, index);
         }
     }
 
-    #vote(decision: RerouteDecision): void {
+    #vote(decision: RerouteDecision, index: number): void {
         this.#votes.push(decision);
+
+        if (decision.redirectUrl) {
+            // A consumer that asks for a redirect does not act on the
+            // navigation, so there is nothing to wait for from it.
+            this.#readiness.report(index);
+        }
 
         if (this.#votes.length >= this.#consumers.length) {
             this.#resolveOutcome?.(this.#computeOutcome());
