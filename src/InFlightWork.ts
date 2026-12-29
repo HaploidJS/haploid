@@ -1,4 +1,4 @@
-import type { DirectiveName } from './AppCoordinator';
+import { AppDirective } from './AppDirective';
 
 /**
  * The in-flight work of an app: one promise per directive.
@@ -19,14 +19,13 @@ export type InFlightWork = {
  * `secondary` is waited for after the directive has looked at the state of
  * the app: stopping waits for starting only when the state says it must.
  */
-const WAIT_ORDER: Record<DirectiveName, { primary: Array<keyof InFlightWork>; secondary: Array<keyof InFlightWork> }> =
-    {
-        idle: { primary: [], secondary: [] },
-        start: { primary: ['updating', 'starting', 'stopping'], secondary: [] },
-        stop: { primary: ['stopping', 'updating'], secondary: ['starting'] },
-        update: { primary: ['updating', 'starting', 'stopping'], secondary: [] },
-        unload: { primary: ['unloading', 'updating', 'starting', 'stopping'], secondary: [] },
-    };
+const WAIT_ORDER: Record<AppDirective, { primary: Array<keyof InFlightWork>; secondary: Array<keyof InFlightWork> }> = {
+    [AppDirective.IDLE]: { primary: [], secondary: [] },
+    [AppDirective.START]: { primary: ['updating', 'starting', 'stopping'], secondary: [] },
+    [AppDirective.STOP]: { primary: ['stopping', 'updating'], secondary: ['starting'] },
+    [AppDirective.UPDATE]: { primary: ['updating', 'starting', 'stopping'], secondary: [] },
+    [AppDirective.UNLOAD]: { primary: ['unloading', 'updating', 'starting', 'stopping'], secondary: [] },
+};
 
 function firstOf(slots: ReadonlyArray<keyof InFlightWork>, work: InFlightWork): Promise<void> | null {
     for (const slot of slots) {
@@ -47,7 +46,7 @@ function firstOf(slots: ReadonlyArray<keyof InFlightWork>, work: InFlightWork): 
  * Returns null when there is nothing to wait for, so the caller may go on
  * synchronously.
  */
-export function firstInFlight(directive: DirectiveName, work: InFlightWork): Promise<void> | null {
+export function firstInFlight(directive: AppDirective, work: InFlightWork): Promise<void> | null {
     return firstOf(WAIT_ORDER[directive].primary, work);
 }
 
@@ -55,7 +54,7 @@ export function firstInFlight(directive: DirectiveName, work: InFlightWork): Pro
  * The in-flight work that the directive has to wait for after it looked at
  * the state of the app.
  */
-export function secondInFlight(directive: DirectiveName, work: InFlightWork): Promise<void> | null {
+export function secondInFlight(directive: AppDirective, work: InFlightWork): Promise<void> | null {
     return firstOf(WAIT_ORDER[directive].secondary, work);
 }
 
@@ -64,7 +63,7 @@ export function secondInFlight(directive: DirectiveName, work: InFlightWork): Pr
  *
  * Exposed so that the order can be asserted in tests and read in one place.
  */
-export function waitOrderFor(directive: DirectiveName): { primary: string[]; secondary: string[] } {
+export function waitOrderFor(directive: AppDirective): { primary: string[]; secondary: string[] } {
     return {
         primary: [...WAIT_ORDER[directive].primary],
         secondary: [...WAIT_ORDER[directive].secondary],

@@ -1,13 +1,14 @@
 import { AppError } from '../AppError';
 import { assertNotInterrupted, decideAfterWait } from '../AppCoordinator';
+import { AppDirective } from '../AppDirective';
 
 describe('AppCoordinator', () => {
     describe('decideAfterWait', () => {
         it('reenters when the latest directive still allows continuing', () => {
             expect(
                 decideAfterWait({
-                    latestDirective: 'update',
-                    continueWith: ['start', 'update'],
+                    latestDirective: AppDirective.UPDATE,
+                    continueWith: [AppDirective.START, AppDirective.UPDATE],
                     subject: 'app starting',
                     debug: () => {},
                 })
@@ -18,8 +19,8 @@ describe('AppCoordinator', () => {
             const messages: string[] = [];
 
             const decision = decideAfterWait({
-                latestDirective: 'unload',
-                continueWith: ['start', 'update'],
+                latestDirective: AppDirective.UNLOAD,
+                continueWith: [AppDirective.START, AppDirective.UPDATE],
                 subject: 'app starting',
                 debug: message => messages.push(message),
             });
@@ -33,8 +34,8 @@ describe('AppCoordinator', () => {
         it('does nothing while the latest directive is unrelated', () => {
             expect(() =>
                 assertNotInterrupted({
-                    latestDirective: 'start',
-                    interrupts: ['stop', 'unload'],
+                    latestDirective: AppDirective.START,
+                    interrupts: [AppDirective.STOP, AppDirective.UNLOAD],
                     stage: 'mounting',
                     subject: 'app starting',
                 })
@@ -46,8 +47,8 @@ describe('AppCoordinator', () => {
 
             try {
                 assertNotInterrupted({
-                    latestDirective: 'stop',
-                    interrupts: ['stop', 'unload'],
+                    latestDirective: AppDirective.STOP,
+                    interrupts: [AppDirective.STOP, AppDirective.UNLOAD],
                     stage: 'mounting',
                     subject: 'app starting',
                 });
