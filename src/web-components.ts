@@ -1,11 +1,72 @@
 import { RouterContainer, RouterAppOptions } from './RouterContainer';
 import { ManualContainer } from './ManualContainer';
 import type { AppOptions } from './Def';
-import { Container } from './Container';
-import type { AppAPI } from './App';
+import { Container, type ContainerEvent } from './Container';
+import type { AppAPI, AppEvent } from './App';
+import type { ProtectedEventEmitter } from './utils/ProtectedEventEmitter';
 
 import { getAvaliableCustomElementName } from './utils/getAvaliableCustomElementName';
 import { parsePreloadAttribute } from './utils/preload';
+
+/**
+ * How the events of a container are mirrored onto its element.
+ *
+ * One table: the type forces a row for every event of `ContainerEvent`, so
+ * adding an event cannot leave the element behind.
+ */
+const CONTAINER_EVENT_MIRROR: { [K in keyof ContainerEvent]: (payload: ContainerEvent[K]) => unknown } = {
+    appactivating: ({ appname }) => ({ appname }),
+    appactivated: ({ appname }) => ({ appname }),
+    appactivateerror: ({ appname, error }) => ({ appname, error }),
+    noappactivated: () => ({}),
+    appregisteredchange: () => ({}),
+    appregistererror: ({ error }) => ({ error }),
+    destroying: () => ({}),
+    destroyed: () => ({}),
+};
+
+/**
+ * How the events of an app are mirrored onto its element.
+ */
+const APP_EVENT_MIRROR: { [K in keyof AppEvent]: (payload: AppEvent[K]) => unknown } = {
+    statechange: ({ prevState, nextState }) => ({ prevState, nextState }),
+    beforeload: () => ({}),
+    afterload: () => ({}),
+    loaderror: error => error,
+    beforestart: () => ({}),
+    afterstart: () => ({}),
+    starterror: error => error,
+    beforestop: () => ({}),
+    afterstop: () => ({}),
+    stoperror: error => error,
+    beforeupdate: () => ({}),
+    afterupdate: () => ({}),
+    updateerror: error => error,
+    beforeunload: () => ({}),
+    afterunload: () => ({}),
+    unloaderror: error => error,
+};
+
+/**
+ * Mirror the events of an emitter onto an element as CustomEvents.
+ */
+function mirrorEvents<EventMap extends object>(
+    emitter: ProtectedEventEmitter<EventMap>,
+    target: EventTarget,
+    mirror: { [K in keyof EventMap]: (payload: EventMap[K]) => unknown }
+): void {
+    for (const name of Object.keys(mirror) as Array<Extract<keyof EventMap, string>>) {
+        const map = (mirror as Record<string, (payload: unknown) => unknown>)[name];
+
+        emitter.on(name, (payload): void => {
+            target.dispatchEvent(
+                new CustomEvent(name, {
+                    detail: map(payload),
+                })
+            );
+        });
+    }
+}
 
 export type ParsedAppOptions = AppOptions<unknown> & Partial<RouterAppOptions>;
 
@@ -157,22 +218,7 @@ export class ContainerElement extends HTMLElement {
 
         const container = new (manual ? ManualContainer : RouterContainer)(options);
 
-        const fireEvent = (name: string, detail: unknown): void => {
-            this.dispatchEvent(
-                new CustomEvent(name, {
-                    detail,
-                })
-            );
-        };
-
-        container.on('appactivated', ({ appname }) => fireEvent('appactivated', { appname }));
-        container.on('appactivateerror', ({ appname, error }) => fireEvent('appactivateerror', { appname, error }));
-        container.on('appactivating', ({ appname }) => fireEvent('appactivating', { appname }));
-        container.on('appregisteredchange', () => fireEvent('appregisteredchange', {}));
-        container.on('appregistererror', ({ error }) => fireEvent('appregistererror', { error }));
-        container.on('noappactivated', () => fireEvent('noappactivated', {}));
-        container.on('destroyed', () => fireEvent('destroyed', {}));
-        container.on('destroying', () => fireEvent('destroying', {}));
+        mirrorEvents(container, this, CONTAINER_EVENT_MIRROR);
 
         const nodes: AppElement[] = Array.from(this.children).filter(
             (node): node is AppElement => node instanceof AppElement
@@ -198,30 +244,7 @@ export class ContainerElement extends HTMLElement {
                 );
             }
 
-            const fireEvent = (name: string, detail: unknown): void => {
-                node.dispatchEvent(
-                    new CustomEvent(name, {
-                        detail,
-                    })
-                );
-            };
-
-            appAPI.on('statechange', ({ prevState, nextState }) => fireEvent('statechange', { prevState, nextState }));
-            appAPI.on('beforeload', () => fireEvent('beforeload', {}));
-            appAPI.on('afterload', () => fireEvent('afterload', {}));
-            appAPI.on('loaderror', err => fireEvent('loaderror', err));
-            appAPI.on('beforestart', () => fireEvent('beforestart', {}));
-            appAPI.on('afterstart', () => fireEvent('afterstart', {}));
-            appAPI.on('starterror', err => fireEvent('starterror', err));
-            appAPI.on('beforestop', () => fireEvent('beforestop', {}));
-            appAPI.on('afterstop', () => fireEvent('afterstop', {}));
-            appAPI.on('stoperror', err => fireEvent('stoperror', err));
-            appAPI.on('beforeupdate', () => fireEvent('beforeupdate', {}));
-            appAPI.on('afterupdate', () => fireEvent('afterupdate', {}));
-            appAPI.on('updateerror', err => fireEvent('updateerror', err));
-            appAPI.on('beforeunload', () => fireEvent('beforeunload', {}));
-            appAPI.on('afterunload', () => fireEvent('afterunload', {}));
-            appAPI.on('unloaderror', err => fireEvent('unloaderror', err));
+            mirrorEvents(appAPI, node, APP_EVENT_MIRROR);
         }
 
         return container;
@@ -243,14 +266,19 @@ export class ContainerElement extends HTMLElement {
     }
 
     protected attributeChangedCallback(name: string, oldValue: string, newValue: string): void {
-        if (this.#container) {
-            if ('current' === name && this.#container instanceof ManualContainer) {
-                this.#container.activateApp(newValue);
-            }
-            console.warn(
-                `Attribute changed of ${name} does not work after this <${this.tagName.toLowerCase()}> has been connected.`
-            );
+        if (!this.#container) {
+            return;
         }
+
+        // `current` is the only attribute that keeps working after connect.
+        if ('current' === name && this.#container instanceof ManualContainer) {
+            void this.#container.activateApp(newValue);
+            return;
+        }
+
+        console.warn(
+            `Attribute changed of ${name} does not work after this <${this.tagName.toLowerCase()}> has been connected.`
+        );
     }
 }
 

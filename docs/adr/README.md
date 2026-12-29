@@ -23,3 +23,4 @@
 | [0017](0017-navigation-readiness.md)               | 导航就绪由周期保证       | Accepted                     |
 | [0018](0018-directive-prologue.md)                 | 指令前奏与指令枚举归位   | Accepted                     |
 | [0019](0019-container-registry.md)                 | 容器注册表的不变量       | Accepted                     |
+| [0020](0020-web-component-events.md)               | web components 的事件镜像 | Accepted                    |
