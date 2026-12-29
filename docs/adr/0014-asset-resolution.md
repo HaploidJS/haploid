@@ -23,7 +23,9 @@
    - `buildDocumentAssetNodes(documentElement, baseHref)`：HTML 入口的节点构造（此前在
      `resolveAssetsFromEntry` 里另写一份）；
    - `filterIgnoredAssets(nodes, ignoreAsset?)`：丢弃被忽略的资产；
-   - `ResolvedAssets`：一个入口解析结果的类型名（此前是 10 字段匿名类型）。
+   - `ResolvedAssets`：一个入口解析结果的类型名（此前是 10 字段匿名类型），
+     **格式是判别字段**——`js` / `json` / `html` 三条分支各自只带自己的字段，
+     调用方 switch 格式而不是读 flag（`isHTML` 那一套已经删除）。
 2. 两条路径都走它。相对 url 的基准显式化：**入口的资产以入口的 url 为基准，宿主给的
    资产表以宿主页面的 url 为基准**。
 3. `resolveAssetsFromEntry` 不再改写调用方的 `entry`；`entry.url` 的 trim 变成局部值。
