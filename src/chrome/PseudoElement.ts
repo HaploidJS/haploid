@@ -30,8 +30,6 @@ for (const tagName of [HAPLOID_SCRIPT_TAG_NAME, HAPLOID_LINK_TAG_NAME]) {
 /**
  * The part of a pretending element's prototype that does not depend on what
  * it pretends to be: the constructor, the tag name and the node name.
- *
- * Both halves used to write this block out by hand.
  */
 function createPretendingPrototype(elementClass: { new (): HTMLElement }, tagName: string): PropertyDescriptorMap {
     return {
@@ -53,22 +51,103 @@ function createPretendingPrototype(elementClass: { new (): HTMLElement }, tagNam
     };
 }
 
+/**
+ * A property that is stored on the element and reflected to an attribute of
+ * the same name.
+ */
+type ReflectedProperty = {
+    /**
+     * The name of the property on the element.
+     */
+    property: string;
+    /**
+     * The value it holds before anything is assigned to it.
+     */
+    initial: unknown;
+};
+
+/**
+ * Build the descriptors of the properties an element reflects.
+ *
+ * The browser may normalise a value (`async`, `crossOrigin`, ...), so the
+ * value is read back from a helper element of the same kind, and the
+ * attribute is taken from that helper as well.
+ */
+function reflectProperties(
+    element: HTMLElement,
+    tag: 'script' | 'link',
+    properties: ReadonlyArray<ReflectedProperty>,
+    values: Record<string, unknown>
+): PropertyDescriptorMap {
+    const descriptors: PropertyDescriptorMap = {};
+
+    for (const { property, initial } of properties) {
+        values[property] = initial;
+
+        descriptors[property] = {
+            get(): unknown {
+                return values[property];
+            },
+            set(value: unknown): void {
+                // Correct it.
+                const helper = document.createElement(tag) as unknown as HTMLElement & Record<string, unknown>;
+                helper[property] = value;
+                values[property] = helper[property];
+
+                const attribute = helper.getAttribute(property);
+
+                if (null !== attribute) {
+                    element.setAttribute(property, attribute);
+                } else {
+                    element.removeAttribute(property);
+                }
+            },
+            enumerable: true,
+            configurable: true,
+        };
+    }
+
+    return descriptors;
+}
+
+/**
+ * The properties a pretending <script> reflects.
+ */
+const SCRIPT_REFLECTED_PROPERTIES: ReadonlyArray<ReflectedProperty> = [
+    { property: 'async', initial: false },
+    { property: 'charset', initial: '' },
+    { property: 'crossOrigin', initial: null },
+    { property: 'defer', initial: false },
+    { property: 'integrity', initial: '' },
+    { property: 'noModule', initial: false },
+    { property: 'referrerPolicy', initial: '' },
+    { property: 'type', initial: '' },
+];
+
+/**
+ * The properties a pretending <link> reflects.
+ */
+const LINK_REFLECTED_PROPERTIES: ReadonlyArray<ReflectedProperty> = [
+    { property: 'crossOrigin', initial: null },
+    { property: 'rel', initial: '' },
+    { property: 'as', initial: '' },
+    { property: 'media', initial: '' },
+    { property: 'disabled', initial: false },
+    { property: 'integrity', initial: '' },
+    { property: 'referrerPolicy', initial: '' },
+    { property: 'type', initial: '' },
+];
+
 export function createPseudoScriptElement(props?: PropertyDescriptorMap): HTMLScriptElement {
     const script = document.createElement(HAPLOID_SCRIPT_TAG_NAME);
 
     script.hidden = true;
 
     let src: string | undefined = undefined;
-    let async = false;
-    let charset = '';
-    let crossOrigin: null | string = null;
-    let defer = false;
-    let integrity = '';
-    let type = '';
     let event = '';
     let htmlFor = '';
-    let noModule = false;
-    let referrerPolicy = '';
+
+    const values: Record<string, unknown> = {};
 
     Reflect.setPrototypeOf(
         script,
@@ -76,145 +155,46 @@ export function createPseudoScriptElement(props?: PropertyDescriptorMap): HTMLSc
             HaploidScriptElement.prototype,
             Object.assign(createPretendingPrototype(HTMLScriptElement, 'SCRIPT'), {
                 src: {
-                    get() {
+                    get(): string | undefined {
                         if ('undefined' === typeof src) return '';
                         return toAbsolutePath(src, script.baseURI);
                     },
-                    set(val: string) {
+                    set(val: string): void {
                         script.setAttribute('src', (src = String(val)));
                     },
                     enumerable: true,
                     configurable: true,
                 },
-                async: {
-                    get() {
-                        return async;
-                    },
-                    set(asy: boolean) {
-                        // Correct it.
-                        const sc = document.createElement('script');
-                        sc.async = asy;
-                        async = sc.async;
-                        // https://github.com/jsdom/jsdom/issues/3407
-                        const attrVal = sc.getAttribute('async');
-
-                        if (attrVal !== null) {
-                            script.setAttribute('async', attrVal);
-                        } else {
-                            script.removeAttribute('async');
-                        }
-                    },
-                    enumerable: true,
-                    configurable: true,
-                },
-                charset: {
-                    get() {
-                        return charset;
-                    },
-                    set(char: string) {
-                        // Correct it.
-                        const sc = document.createElement('script');
-                        sc.charset = char;
-                        charset = sc.charset;
-
-                        const attrVal = sc.getAttribute('charset');
-                        if (attrVal !== null) {
-                            script.setAttribute('charset', attrVal);
-                        } else {
-                            script.removeAttribute('charset');
-                        }
-                    },
-                    enumerable: true,
-                    configurable: true,
-                },
-                crossOrigin: {
-                    get() {
-                        return crossOrigin;
-                    },
-                    set(co: string) {
-                        // Correct it.
-                        const sc = document.createElement('script');
-                        sc.crossOrigin = co;
-                        crossOrigin = sc.crossOrigin;
-
-                        const attrVal = sc.getAttribute('crossOrigin');
-                        if (attrVal !== null) {
-                            script.setAttribute('crossOrigin', attrVal);
-                        } else {
-                            script.removeAttribute('crossOrigin');
-                        }
-                    },
-                    enumerable: true,
-                    configurable: true,
-                },
-                defer: {
-                    get() {
-                        return defer;
-                    },
-                    set(def: boolean) {
-                        // Correct it.
-                        const sc = document.createElement('script');
-                        sc.defer = def;
-                        defer = sc.defer;
-
-                        const attrVal = sc.getAttribute('defer');
-                        if (attrVal !== null) {
-                            script.setAttribute('defer', attrVal);
-                        } else {
-                            script.removeAttribute('defer');
-                        }
-                    },
-                    enumerable: true,
-                    configurable: true,
-                },
                 event: {
-                    get() {
+                    get(): string {
                         return event;
                     },
-                    set(ev: string) {
-                        // Correct it.
-                        const sc = document.createElement('script');
-                        sc.event = ev;
-                        event = sc.event;
-
-                        const attrVal = sc.getAttribute('event');
-                        if (attrVal !== null) {
-                            script.setAttribute('event', attrVal);
-                        } else {
-                            script.removeAttribute('event');
-                        }
+                    set(val: string): void {
+                        event = String(val);
+                        script.setAttribute('event', event);
                     },
                     enumerable: true,
                     configurable: true,
                 },
                 htmlFor: {
-                    get() {
+                    get(): string {
                         return htmlFor;
                     },
-                    set(hf: string) {
-                        // Correct it.
-                        const sc = document.createElement('script');
-                        sc.htmlFor = hf;
-                        htmlFor = sc.htmlFor;
-
-                        const attrVal = sc.getAttribute('for');
-                        if (attrVal !== null) {
-                            script.setAttribute('for', attrVal);
-                        } else {
-                            script.removeAttribute('for');
-                        }
+                    set(val: string): void {
+                        htmlFor = String(val);
+                        script.setAttribute('htmlFor', htmlFor);
                     },
                     enumerable: true,
                     configurable: true,
                 },
                 text: {
-                    get() {
+                    get(): string {
                         return Array.from(script.childNodes)
                             .filter(no => no.nodeType === Node.TEXT_NODE)
                             .map(no => no.textContent)
                             .join('');
                     },
-                    set(te: string) {
+                    set(te: string): void {
                         // Correct it.
                         const sc = document.createElement('script');
                         sc.text = te;
@@ -224,80 +204,8 @@ export function createPseudoScriptElement(props?: PropertyDescriptorMap): HTMLSc
                     enumerable: true,
                     configurable: true,
                 },
-                integrity: {
-                    get() {
-                        return integrity;
-                    },
-                    set(int: string) {
-                        // Correct it.
-                        const sc = document.createElement('script');
-                        sc.integrity = int;
-                        integrity = sc.integrity;
-
-                        const attrVal = sc.getAttribute('integrity');
-                        if (attrVal !== null) {
-                            script.setAttribute('integrity', attrVal);
-                        } else {
-                            script.removeAttribute('integrity');
-                        }
-                    },
-                    enumerable: true,
-                    configurable: true,
-                },
-                noModule: {
-                    get() {
-                        return noModule;
-                    },
-                    set(nom: boolean) {
-                        // Correct it.
-                        const sc = document.createElement('script');
-                        sc.noModule = nom;
-
-                        noModule = sc.noModule;
-
-                        const attrVal = sc.getAttribute('noModule');
-                        if (attrVal !== null) {
-                            script.setAttribute('noModule', attrVal);
-                        } else {
-                            script.removeAttribute('noModule');
-                        }
-                    },
-                    enumerable: true,
-                    configurable: true,
-                },
-                referrerPolicy: {
-                    get() {
-                        return referrerPolicy;
-                    },
-                    set(rp: string) {
-                        // Correct it.
-                        const sc = document.createElement('script');
-                        sc.referrerPolicy = rp;
-
-                        referrerPolicy = sc.referrerPolicy;
-                        // https://github.com/jsdom/jsdom/issues/3407
-                        const attrVal = sc.getAttribute('referrerPolicy');
-                        if (attrVal !== null) {
-                            script.setAttribute('referrerPolicy', attrVal);
-                        } else {
-                            script.removeAttribute('referrerPolicy');
-                        }
-                    },
-                    enumerable: true,
-                    configurable: true,
-                },
-                type: {
-                    get() {
-                        return type;
-                    },
-                    set(t: string) {
-                        type = String(t);
-                        script.setAttribute('type', type);
-                    },
-                    enumerable: true,
-                    configurable: true,
-                },
-                ...props,
+                ...reflectProperties(script, 'script', SCRIPT_REFLECTED_PROPERTIES, values),
+                ...(props ?? {}),
             })
         )
     );
@@ -311,14 +219,8 @@ export function createPseudoLinkElement(props?: PropertyDescriptorMap): HTMLLink
     link.hidden = true;
 
     let href: string | undefined = undefined;
-    let crossOrigin: null | string = null;
-    let integrity = '';
-    let type = '';
-    let rel = '';
-    let as = '';
-    let media = '';
-    let referrerPolicy = '';
-    let disabled = false;
+
+    const values: Record<string, unknown> = {};
 
     Reflect.setPrototypeOf(
         link,
@@ -326,169 +228,18 @@ export function createPseudoLinkElement(props?: PropertyDescriptorMap): HTMLLink
             HaploidLinkElement.prototype,
             Object.assign(createPretendingPrototype(HTMLLinkElement, 'LINK'), {
                 href: {
-                    get() {
+                    get(): string | undefined {
                         if ('undefined' === typeof href) return '';
                         return toAbsolutePath(href, link.baseURI);
                     },
-                    set(val: string) {
+                    set(val: string): void {
                         link.setAttribute('href', (href = String(val)));
                     },
                     enumerable: true,
                     configurable: true,
                 },
-                crossOrigin: {
-                    get() {
-                        return crossOrigin;
-                    },
-                    set(co: string) {
-                        // Correct it.
-                        const sc = document.createElement('link');
-                        sc.crossOrigin = co;
-                        crossOrigin = sc.crossOrigin;
-
-                        const attrVal = sc.getAttribute('crossOrigin');
-                        if (attrVal !== null) {
-                            link.setAttribute('crossOrigin', attrVal);
-                        } else {
-                            link.removeAttribute('crossOrigin');
-                        }
-                    },
-                    enumerable: true,
-                    configurable: true,
-                },
-                rel: {
-                    get() {
-                        return rel;
-                    },
-                    set(co: string) {
-                        // Correct it.
-                        const sc = document.createElement('link');
-                        sc.rel = co;
-                        rel = sc.rel;
-
-                        const attrVal = sc.getAttribute('rel');
-                        if (attrVal !== null) {
-                            link.setAttribute('rel', attrVal);
-                        } else {
-                            link.removeAttribute('rel');
-                        }
-                    },
-                    enumerable: true,
-                    configurable: true,
-                },
-                as: {
-                    get() {
-                        return as;
-                    },
-                    set(co: string) {
-                        // Correct it.
-                        const sc = document.createElement('link');
-                        sc.as = co;
-                        as = sc.as;
-
-                        const attrVal = sc.getAttribute('as');
-                        if (attrVal !== null) {
-                            link.setAttribute('as', attrVal);
-                        } else {
-                            link.removeAttribute('as');
-                        }
-                    },
-                    enumerable: true,
-                    configurable: true,
-                },
-                media: {
-                    get() {
-                        return media;
-                    },
-                    set(co: string) {
-                        // Correct it.
-                        const sc = document.createElement('link');
-                        sc.media = co;
-                        media = sc.media;
-
-                        const attrVal = sc.getAttribute('media');
-                        if (attrVal !== null) {
-                            link.setAttribute('media', attrVal);
-                        } else {
-                            link.removeAttribute('media');
-                        }
-                    },
-                    enumerable: true,
-                    configurable: true,
-                },
-                disabled: {
-                    get() {
-                        return disabled;
-                    },
-                    set(co: boolean) {
-                        // Correct it.
-                        const sc = document.createElement('link');
-                        sc.disabled = co;
-                        disabled = sc.disabled;
-
-                        const attrVal = sc.getAttribute('disabled');
-                        if (attrVal !== null) {
-                            link.setAttribute('disabled', attrVal);
-                        } else {
-                            link.removeAttribute('disabled');
-                        }
-                    },
-                    enumerable: true,
-                    configurable: true,
-                },
-                integrity: {
-                    get() {
-                        return integrity;
-                    },
-                    set(int: string) {
-                        // Correct it.
-                        const sc = document.createElement('link');
-                        sc.integrity = int;
-                        integrity = sc.integrity;
-
-                        const attrVal = sc.getAttribute('integrity');
-                        if (attrVal !== null) {
-                            link.setAttribute('integrity', attrVal);
-                        } else {
-                            link.removeAttribute('integrity');
-                        }
-                    },
-                    enumerable: true,
-                    configurable: true,
-                },
-                referrerPolicy: {
-                    get() {
-                        return referrerPolicy;
-                    },
-                    set(rp: string) {
-                        // Correct it.
-                        const sc = document.createElement('link');
-                        sc.referrerPolicy = rp;
-
-                        referrerPolicy = sc.referrerPolicy;
-                        // https://github.com/jsdom/jsdom/issues/3407
-                        const attrVal = sc.getAttribute('referrerPolicy');
-                        if (attrVal !== null) {
-                            link.setAttribute('referrerPolicy', attrVal);
-                        } else {
-                            link.removeAttribute('referrerPolicy');
-                        }
-                    },
-                    enumerable: true,
-                    configurable: true,
-                },
-                type: {
-                    get() {
-                        return type;
-                    },
-                    set(t: string) {
-                        type = String(t);
-                        link.setAttribute('type', type);
-                    },
-                    enumerable: true,
-                    configurable: true,
-                },
-                ...props,
+                ...reflectProperties(link, 'link', LINK_REFLECTED_PROPERTIES, values),
+                ...(props ?? {}),
             })
         )
     );
