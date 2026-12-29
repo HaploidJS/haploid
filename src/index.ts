@@ -42,8 +42,9 @@ export { navigateToUrl } from './utils/navigateToUrl';
 export { type Transformable, normalizeTransformable } from './utils/Transformable';
 export type { AppPlugin } from './Plugin';
 export type { AssetsMap, FullAssetsMap } from './AssetsMap';
-// Cross-bundle shared singletons. Each one has an in-package consumer that must
-// see the same instance even when haploid is loaded more than once.
+// Cross-bundle shared singletons: even when haploid is loaded more than once,
+// every copy must see the same instance. The atomic is exposed for hosts that
+// need it; the others are consumed in-package.
 export { getUniversalDevTool } from './DevTool';
 export type { DevTool } from './DevTool';
 export { Atomic, getUniversalAtomic } from './Atomic';

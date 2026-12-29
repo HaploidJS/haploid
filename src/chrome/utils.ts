@@ -6,11 +6,12 @@ const debug = baseDebugger.extend('chrome:utils');
 
 export const nativeWindow: Window & typeof globalThis = (0, eval)('window;');
 
-export function summary(str: string, len = 50): string {
-    const chars = Array.from(str);
-    return chars.length > 50 ? `${chars.slice(0, len).join('')}...` : str;
-}
-
+/**
+ * What a chrome holds before it is launched.
+ *
+ * `Chrome` has its own, narrower version of this shape for `launch`; this one
+ * is what `analyse` and `urlRewrite` accept.
+ */
 export type ChromeContent = {
     scripts: ScriptNode[];
     styles: StyleNode[];
@@ -150,17 +151,22 @@ export function urlRewrite(content: ChromeContent, rewriteFn?: (url: string) => 
     };
 }
 
+/**
+ * Fill in the defaults of a fetching options.
+ *
+ * The options are copied first: the caller's object (or a memoised one
+ * returned by an options function) must not be stamped with our defaults.
+ */
 export function createFetchResourceOptions(
     src?: string,
     resourceOptions?: ResourceFetchingOptions | ((src: string) => ResourceFetchingOptions)
 ): ResourceFetchingOptions {
-    const fetchResourceOptions = resourceOptions;
     let rfo: ResourceFetchingOptions;
 
-    if ('function' === typeof fetchResourceOptions) {
-        rfo = src ? fetchResourceOptions.call(null, src) : {};
+    if ('function' === typeof resourceOptions) {
+        rfo = { ...(src ? resourceOptions.call(null, src) : {}) };
     } else {
-        rfo = fetchResourceOptions ?? {};
+        rfo = { ...(resourceOptions ?? {}) };
     }
 
     if (!('timeout' in rfo)) {
