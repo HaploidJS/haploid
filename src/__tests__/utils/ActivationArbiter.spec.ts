@@ -1,40 +1,58 @@
-import { createActivationArbiter } from '../../utils/ActivationArbiter';
+import { createClaimArbiter, createReserveArbiter } from '../../utils/ActivationArbiter';
 
 describe('ActivationArbiter', () => {
-    it('keeps the first claim latest until a newer one arrives', () => {
-        const arbiter = createActivationArbiter<string | null>();
+    describe('claim style', () => {
+        it('keeps the first claim latest until a newer one arrives', () => {
+            const arbiter = createClaimArbiter<string | null>();
 
-        const first = arbiter.claim('foo');
-        expect(arbiter.isLatest(first)).toBe(true);
-        expect(arbiter.latestLabel).toBe('foo');
+            const first = arbiter.claim('foo');
+            expect(arbiter.isLatest(first)).toBe(true);
+            expect(arbiter.latestLabel).toBe('foo');
 
-        const second = arbiter.claim('bar');
-        expect(arbiter.isLatest(first)).toBe(false);
-        expect(arbiter.isLatest(second)).toBe(true);
-        expect(arbiter.latestLabel).toBe('bar');
+            const second = arbiter.claim('bar');
+            expect(arbiter.isLatest(first)).toBe(false);
+            expect(arbiter.isLatest(second)).toBe(true);
+            expect(arbiter.latestLabel).toBe('bar');
+        });
+
+        it('expires a stale token even when both claims target the same app', () => {
+            const arbiter = createClaimArbiter<string | null>();
+
+            const first = arbiter.claim('foo');
+            const second = arbiter.claim('foo');
+
+            expect(arbiter.isLatest(first)).toBe(false);
+            expect(arbiter.isLatest(second)).toBe(true);
+        });
     });
 
-    it('expires a stale token even when both claims target the same app', () => {
-        const arbiter = createActivationArbiter<string | null>();
+    describe('reserve style', () => {
+        it('reserves without occupying until confirm', () => {
+            const arbiter = createReserveArbiter();
 
-        const first = arbiter.claim('foo');
-        const second = arbiter.claim('foo');
+            const first = arbiter.reserve();
+            arbiter.confirm(first);
 
-        expect(arbiter.isLatest(first)).toBe(false);
-        expect(arbiter.isLatest(second)).toBe(true);
-    });
+            const second = arbiter.reserve();
 
-    it('reserve reserves without occupying until confirm', () => {
-        const arbiter = createActivationArbiter<string | null>();
+            // Reserving must not steal the generation from an ongoing attempt.
+            expect(arbiter.isLatest(first)).toBe(true);
 
-        const first = arbiter.claim('foo');
-        const reserved = arbiter.reserve();
+            arbiter.confirm(second);
+            expect(arbiter.isLatest(first)).toBe(false);
+            expect(arbiter.isLatest(second)).toBe(true);
+        });
 
-        // Reserving must not steal the generation from an ongoing activation.
-        expect(arbiter.isLatest(first)).toBe(true);
+        it('leaves the previous generation alone when a reserved one is dropped', () => {
+            const arbiter = createReserveArbiter();
 
-        arbiter.confirm(reserved);
-        expect(arbiter.isLatest(first)).toBe(false);
-        expect(arbiter.isLatest(reserved)).toBe(true);
+            const first = arbiter.reserve();
+            arbiter.confirm(first);
+
+            // A navigation that gets vetoed never confirms.
+            arbiter.reserve();
+
+            expect(arbiter.isLatest(first)).toBe(true);
+        });
     });
 });

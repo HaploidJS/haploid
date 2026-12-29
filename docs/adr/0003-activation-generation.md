@@ -9,9 +9,10 @@ Container 用 name 比较、RouterContainer 用自增序号分别实现“await 
 
 ## 决策
 
-1. 统一为 `utils/ActivationArbiter` 的唯一代际令牌：
-    - `claim(label)`：进入即占用新一代（Container 使用）。
-    - `reserve()` + `confirm()`：通过自身检查后才占用（RouterContainer 使用）。
+1. 统一为 `utils/ActivationArbiter` 的唯一代际令牌，但**两种风格各自一个工厂**：
+    - `createClaimArbiter()`：`claim(label)` 进入即占用新一代（Container 使用）；
+    - `createReserveArbiter()`：`reserve()` + `confirm()` 通过自身检查后才占用（RouterContainer 使用）。
+   两种风格共享一个内部计数器，但 interface 上不再并排出现——调用方拿不到自己不用的方法。
 2. 同名 app 的连续两次激活也会正确让位（后者胜，前者 rejected）。
 3. `noappactivated` 在仲裁判定**之前**发出，保证每次导航都有事件；过期请求只是不再重复挂载。
 
