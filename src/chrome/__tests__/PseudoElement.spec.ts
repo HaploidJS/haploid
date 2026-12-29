@@ -1,4 +1,9 @@
-import { HAPLOID_SCRIPT_TAG_NAME, createPseudoScriptElement } from '../PseudoElement';
+import {
+    HAPLOID_LINK_TAG_NAME,
+    HAPLOID_SCRIPT_TAG_NAME,
+    createPseudoLinkElement,
+    createPseudoScriptElement,
+} from '../PseudoElement';
 
 describe('PseudoElement', () => {
     let script: ReturnType<typeof createPseudoScriptElement>;
@@ -171,5 +176,108 @@ describe('PseudoElement', () => {
         script.dispatchEvent(new Event('error'));
 
         expect(onerror).toHaveBeenCalled();
+    });
+});
+
+describe('PseudoElement · the link half', () => {
+    let link: ReturnType<typeof createPseudoLinkElement>;
+
+    beforeEach(() => {
+        link = createPseudoLinkElement();
+    });
+
+    it(`<${HAPLOID_LINK_TAG_NAME}> is not unknown element`, () => {
+        const ele = document.createElement(HAPLOID_LINK_TAG_NAME);
+        expect(ele).not.toBeInstanceOf(HTMLUnknownElement);
+    });
+
+    it(`<${HAPLOID_LINK_TAG_NAME}>'s tagName and nodeName are LINK`, () => {
+        expect(link.tagName).toBe('LINK');
+        expect(link.nodeName).toBe('LINK');
+    });
+
+    it(`<${HAPLOID_LINK_TAG_NAME}>'s href can be set and read`, () => {
+        expect(link.href).toBe('');
+
+        link.href = 'a.css';
+        expect(link.href).toBe(`${location.origin}${location.pathname}a.css`);
+
+        link.href = '/a.css';
+        expect(link.href).toBe(`${location.origin}/a.css`);
+    });
+
+    it(`<${HAPLOID_LINK_TAG_NAME}>'s rel`, () => {
+        expect(link.rel).toBe('');
+
+        link.rel = 'stylesheet';
+        expect(link.getAttribute('rel')).toBe('stylesheet');
+        expect(link.rel).toBe('stylesheet');
+    });
+
+    it(`<${HAPLOID_LINK_TAG_NAME}>'s as`, () => {
+        expect(link.as).toBe('');
+
+        link.as = 'script';
+        // jsdom does not reflect `as` on a link, so only the property is
+        // observable here.
+        expect(link.as).toBe('script');
+    });
+
+    it(`<${HAPLOID_LINK_TAG_NAME}>'s media`, () => {
+        expect(link.media).toBe('');
+
+        link.media = 'screen';
+        expect(link.getAttribute('media')).toBe('screen');
+        expect(link.media).toBe('screen');
+    });
+
+    it(`<${HAPLOID_LINK_TAG_NAME}>'s disabled`, () => {
+        expect(link.disabled).toBe(false);
+
+        link.disabled = true;
+        // jsdom does not reflect `disabled` on a link, so only the property
+        // is observable here.
+        expect(link.disabled).toBe(true);
+
+        link.disabled = false;
+        expect(link.disabled).toBe(false);
+    });
+
+    it(`<${HAPLOID_LINK_TAG_NAME}>'s crossOrigin`, () => {
+        expect(link.crossOrigin).toBeNull();
+
+        link.crossOrigin = 'use-credentials';
+        expect(link.getAttribute('crossOrigin')).toBe('use-credentials');
+        expect(link.crossOrigin).toBe('use-credentials');
+    });
+
+    it(`<${HAPLOID_LINK_TAG_NAME}>'s integrity`, () => {
+        expect(link.integrity).toBe('');
+
+        link.integrity = 'abcd';
+        expect(link.integrity).toBe('abcd');
+    });
+
+    it(`<${HAPLOID_LINK_TAG_NAME}>'s referrerPolicy`, () => {
+        expect(link.referrerPolicy).toBe('');
+
+        link.referrerPolicy = 'no-referrer';
+        expect(link.referrerPolicy).toBe('no-referrer');
+    });
+
+    it(`<${HAPLOID_LINK_TAG_NAME}>'s type`, () => {
+        expect(link.type).toBe('');
+
+        link.type = 'text/css';
+        expect(link.getAttribute('type')).toBe('text/css');
+        expect(link.type).toBe('text/css');
+    });
+
+    it(`<${HAPLOID_LINK_TAG_NAME}>'s onload works`, () => {
+        const onload = jest.fn();
+        link.onload = onload;
+        link.dispatchEvent(new Event('load'));
+
+        expect(onload).toHaveBeenCalled();
     });
 });

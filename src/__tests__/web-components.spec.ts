@@ -188,6 +188,53 @@ describe('web components', () => {
         warn.mockRestore();
     });
 
+    it('registers the app children of a router container', async () => {
+        const names = registerWebComponents();
+        const container = document.createElement(names.Container) as ContainerElement;
+
+        container.setAttribute('name', 'root');
+        container.setAttribute('max-load-concurrency', '2');
+        container.setAttribute('preload', 'true');
+        container.setAttribute('fallback-url', '/fallback');
+
+        const app = document.createElement(names.App) as AppElement;
+        app.setAttribute('name', 'foo');
+        app.setAttribute('entry', APP_SCRIPT);
+        app.setAttribute('active-when', '#/foo');
+        container.append(app);
+
+        const registered = jest.fn();
+        container.addEventListener('appregisteredchange', registered);
+
+        document.body.append(container);
+        await delay(10);
+
+        expect(registered).toHaveBeenCalled();
+
+        container.remove();
+    });
+
+    it('asks a router app for an active-when attribute', async () => {
+        const names = registerWebComponents();
+        const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const container = document.createElement(names.Container) as ContainerElement;
+
+        container.setAttribute('name', 'root');
+
+        const app = document.createElement(names.App) as AppElement;
+        app.setAttribute('name', 'foo');
+        app.setAttribute('entry', APP_SCRIPT);
+        container.append(app);
+
+        document.body.append(container);
+        await delay(10);
+
+        expect(error).toHaveBeenCalled();
+
+        container.remove();
+        error.mockRestore();
+    });
+
     it('creates the container on connect and destroys it on disconnect', () => {
         const names = registerWebComponents();
         const container = document.createElement(names.Container) as ContainerElement;
