@@ -1,4 +1,17 @@
 import { AppElement, ContainerElement, registerWebComponents } from '../web-components';
+import { delay, waitFor } from '../../spec/test-utils';
+
+const APP_SCRIPT =
+    `http://localhost:10810/resolveAssetsFromEntry/assetsMap.js` +
+    `?headers=${encodeURIComponent(
+        JSON.stringify({ 'Content-Type': 'text/javascript;charset=utf-8' })
+    )}&content=${encodeURIComponent(`
+        module.exports = {
+            bootstrap() {},
+            mount() {},
+            unmount() {},
+        };
+    `)}`;
 
 describe('web components', () => {
     it('registers one app element and one container element per environment', () => {
@@ -64,6 +77,115 @@ describe('web components', () => {
 
         expect(error).toHaveBeenCalledTimes(2);
         error.mockRestore();
+    });
+
+    it('mirrors the container events onto the element', async () => {
+        const names = registerWebComponents();
+        const container = document.createElement(names.Container) as ContainerElement;
+
+        container.setAttribute('manual', '');
+        container.setAttribute('name', 'root');
+        container.setAttribute('current', 'foo');
+
+        const app = document.createElement(names.App) as AppElement;
+        app.setAttribute('name', 'foo');
+        app.setAttribute('entry', APP_SCRIPT);
+        container.append(app);
+
+        const events: string[] = [];
+        for (const name of ['appregisteredchange', 'appactivating', 'appactivated', 'destroying']) {
+            container.addEventListener(name, () => events.push(name));
+        }
+
+        document.body.append(container);
+        await waitFor(() => events.includes('appactivated'));
+
+        expect(events).toContain('appregisteredchange');
+        expect(events).toContain('appactivating');
+        expect(events).toContain('appactivated');
+
+        container.remove();
+
+        expect(events).toContain('destroying');
+    });
+
+    it('mirrors the app events onto the app element', async () => {
+        const names = registerWebComponents();
+        const container = document.createElement(names.Container) as ContainerElement;
+
+        container.setAttribute('manual', '');
+        container.setAttribute('name', 'root');
+        container.setAttribute('current', 'foo');
+
+        const app = document.createElement(names.App) as AppElement;
+        app.setAttribute('name', 'foo');
+        app.setAttribute('entry', APP_SCRIPT);
+        container.append(app);
+
+        const events: string[] = [];
+        for (const name of ['beforeload', 'afterload', 'beforestart', 'afterstart', 'statechange']) {
+            app.addEventListener(name, () => events.push(name));
+        }
+
+        document.body.append(container);
+        await waitFor(() => events.includes('afterstart'));
+
+        expect(events).toContain('beforeload');
+        expect(events).toContain('afterload');
+        expect(events).toContain('beforestart');
+        expect(events).toContain('afterstart');
+        expect(events).toContain('statechange');
+
+        container.remove();
+    });
+
+    it('keeps working with the current attribute after connect', async () => {
+        const names = registerWebComponents();
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+        const container = document.createElement(names.Container) as ContainerElement;
+
+        container.setAttribute('manual', '');
+        container.setAttribute('name', 'root');
+
+        const app = document.createElement(names.App) as AppElement;
+        app.setAttribute('name', 'foo');
+        app.setAttribute('entry', APP_SCRIPT);
+        container.append(app);
+
+        document.body.append(container);
+        await delay(10);
+
+        const activated = jest.fn();
+        container.addEventListener('appactivated', activated);
+
+        container.setAttribute('current', 'foo');
+        await delay(20);
+
+        expect(activated).toHaveBeenCalled();
+        // `current` is the one attribute that keeps working after connect.
+        expect(warn).not.toHaveBeenCalled();
+
+        container.remove();
+        warn.mockRestore();
+    });
+
+    it('warns about the attributes that do not work after connect', async () => {
+        const names = registerWebComponents();
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+        const container = document.createElement(names.Container) as ContainerElement;
+
+        container.setAttribute('manual', '');
+        container.setAttribute('name', 'root');
+
+        document.body.append(container);
+        await delay(10);
+
+        container.setAttribute('fallback-url', '/fallback');
+
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('fallback-url'));
+
+        container.remove();
+        warn.mockRestore();
     });
 
     it('creates the container on connect and destroys it on disconnect', () => {
