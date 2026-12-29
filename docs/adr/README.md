@@ -14,5 +14,6 @@
 | [0008](0008-global-keys-and-router-dispose.md)    | 全局劫持面与 Router dispose  | Accepted                     |
 | [0009](0009-sandbox-isolation-options.md)         | 沙箱隔离选项评估（iframe）   | Accepted（iframe 另立项）    |
 | [0010](0010-failure-and-recovery-contract.md)     | 失败状态语义与恢复路径       | Accepted                     |
+| [0011](0011-event-bus.md)                         | 事件管道收敛到 EventBus      | Accepted                     |
 | [0012](0012-mount-ledger.md)                      | 挂载事实由 Lifecycle 记账    | Accepted                     |
 | [0013](0013-public-surface-closure.md)            | 公开 interface 必须自闭合    | Accepted                     |

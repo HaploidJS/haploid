@@ -1,5 +1,3 @@
-import EventEmitter from 'eventemitter3';
-
 import { __HAPLOID_GLOBAL_MAP_DOM_CONTAINER__, DEFAULT_HAPLOID_MAX_LOAD_CONCURRENCY } from './constant';
 import { AsyncSeriesBailHook } from './tapable/index';
 import { setupAppLoadAtomic } from './load-atomic';
@@ -17,7 +15,8 @@ import type { PreloadSetting } from './utils/preload';
 import { simplePromiseAllSettled } from './utils/simplePromiseAllSettled';
 import { ProtectedEventEmitter } from './utils/ProtectedEventEmitter';
 import { ensureGlobalWeakMap } from './utils/ensureGlobalMap';
-import { baseDebugger, Debugger } from './utils/Debugger';
+import { baseDebugger } from './utils/Debugger';
+import { EventBus, type EventKey } from './utils/EventBus';
 import { LRUStorage } from './utils/LRU-Storage';
 
 const globalDevTool = getUniversalDevTool();
@@ -48,15 +47,13 @@ export type ContainerHooks = {
 };
 
 export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions>
-    extends Debugger
+    extends EventBus<ContainerEvent>
     implements ProtectedEventEmitter<ContainerEvent>
 {
     readonly #options: ContainerBaseOptions & ContainerAdditionalOptions;
 
     readonly #apps: App<AppAdditionalOptions, unknown>[] = [];
     readonly #appNameRegistry: Set<string> = new Set();
-
-    readonly #eventBus = new EventEmitter<keyof ContainerEvent>();
 
     #activationArbiter = createActivationArbiter<string | null>();
 
@@ -178,37 +175,34 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
         return this.#destroyed;
     }
 
-    public on<T extends keyof ContainerEvent>(
+    public override on<T extends EventKey<ContainerEvent>>(
         event: T,
         listener: (event: ContainerEvent[T]) => unknown,
         context?: unknown
     ): this {
         this.throwErrorIfDestroy();
 
-        this.#eventBus.on(event, listener, context);
-        return this;
+        return super.on(event, listener, context);
     }
 
-    public once<T extends keyof ContainerEvent>(
+    public override once<T extends EventKey<ContainerEvent>>(
         event: T,
         listener: (event: ContainerEvent[T]) => unknown,
         context?: unknown
     ): this {
         this.throwErrorIfDestroy();
 
-        this.#eventBus.once(event, listener, context);
-        return this;
+        return super.once(event, listener, context);
     }
 
-    public off<T extends keyof ContainerEvent>(
+    public override off<T extends EventKey<ContainerEvent>>(
         event: T,
         listener: (event: ContainerEvent[T]) => unknown,
         context?: unknown
     ): this {
         this.throwErrorIfDestroy();
 
-        this.#eventBus.off(event, listener, context);
-        return this;
+        return super.off(event, listener, context);
     }
 
     #hotKeys: string[] | null = null;
@@ -289,7 +283,7 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
                 } catch (error) {
                     // Register failed does not break down.
                     console.warn(`Unexpected error occurred when register ${appOptions.name}:`, error);
-                    this.#emit('appregistererror', { error: error as Error });
+                    this.emit('appregistererror', { error: error as Error });
                     return null;
                 }
             })
@@ -363,7 +357,7 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
         const appsToStop = this.#apps.filter(app => app !== appToBeActivated);
 
         // Emit appactivating whether there is an app to be activated.
-        this.#emit('appactivating', { appname: appToBeActivated?.name ?? null });
+        this.emit('appactivating', { appname: appToBeActivated?.name ?? null });
 
         return simplePromiseAllSettled(appsToStop.map(app => app.stop()))
             .then(() => {
@@ -387,7 +381,7 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
                     this.debug('All apps are stopped.');
 
                     const err = Error(`${this} has no app to be activated after ${source}.`);
-                    this.#emit('noappactivated', { error: err });
+                    this.emit('noappactivated', { error: err });
                 }
 
                 if (!this.#activationArbiter.isLatest(activationToken)) {
@@ -405,7 +399,7 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
                     if (name) {
                         this.debug('The app %s activating is not found.', name);
                         const err = Error(`${this} cannot find app ${name} to be activated.`);
-                        this.#emit('appactivateerror', { appname: name, error: err });
+                        this.emit('appactivateerror', { appname: name, error: err });
                         throw err;
                     } else {
                         // Already notified above; resolve without mounting.
@@ -425,14 +419,14 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
                             );
                         }
 
-                        this.#emit('appactivated', { appname: appToBeActivated.name });
+                        this.emit('appactivated', { appname: appToBeActivated.name });
                         return appToBeActivated;
                     },
                     err => {
                         this.debug('The app %s fails to start.', name);
 
                         if (this.#activationArbiter.isLatest(activationToken)) {
-                            this.#emit('appactivateerror', { appname: appToBeActivated.name, error: err });
+                            this.emit('appactivateerror', { appname: appToBeActivated.name, error: err });
                         } else {
                             this.debug(
                                 "The newest app %s is activating, doesn't emit appactivateerror.",
@@ -459,7 +453,7 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
         }
 
         this.#destroying = true;
-        this.#emit('destroying', undefined);
+        this.emit('destroying', undefined);
 
         this.#destroyPromise = simplePromiseAllSettled(this.#apps.map(app => app.unload())).then(() => {
             this.debug('All apps are unloaded.');
@@ -473,9 +467,9 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
             this.#destroyed = true;
             this.#destroying = false;
 
-            this.#emit('destroyed', undefined);
+            this.emit('destroyed', undefined);
 
-            this.#eventBus.removeAllListeners();
+            this.removeAllEventListeners();
 
             // Clear apps after all listeners removed to avoid useless "appregisteredchange".
             this.#appsProxy.splice(0, this.#appsProxy.length);
@@ -492,16 +486,6 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
         }
     }
 
-    #emit<T extends keyof ContainerEvent>(event: T, payload: ContainerEvent[T]): void {
-        this.debug('Emit %s with %O.', event, payload);
-        // Should not break down.
-        try {
-            this.#eventBus.emit(event, payload);
-        } catch {
-            //
-        }
-    }
-
     #appsProxyInstance: App<AppAdditionalOptions, unknown>[] | null = null;
 
     get #appsProxy(): App<AppAdditionalOptions, unknown>[] {
@@ -513,7 +497,7 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
     #createAppsProxy(): App<AppAdditionalOptions, unknown>[] {
         const originApps = this.#apps;
         const debug = this.debug;
-        const fn = (): unknown => this.#emit('appregisteredchange', undefined);
+        const fn = (): unknown => this.emit('appregisteredchange', undefined);
 
         return new Proxy(originApps, {
             get: function (obj, prop: 'push' | 'pop' | 'splice' | 'unshift' | 'shift' | 'sort'): unknown {
