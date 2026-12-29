@@ -1,8 +1,9 @@
 import { SyncBailHook, AsyncSeriesHook, AsyncSeriesBailHook, AsyncSeriesWaterfallHook } from './tapable/index';
 import type { AppOptions, LifecycleFns, AppTimeouts, ChromeOptions, OptionsFromResolving } from './Def';
 import { AppError } from './AppError';
-import { decideAfterWait, assertNotInterrupted } from './AppCoordinator';
+import { decideAfterWait, assertNotInterrupted, admit, planFailure } from './AppCoordinator';
 import { AppDirective } from './AppDirective';
+import { AppState } from './AppState';
 import { firstInFlight, secondInFlight, type InFlightWork } from './InFlightWork';
 import { getUniversalAppLoadAtomic } from './load-atomic';
 import { Lifecycle, LifecycleAPI } from './Lifecycle';
@@ -42,22 +43,8 @@ export interface AppEvent {
 }
 
 // respect to single-spa
-export enum AppState {
-    NOT_LOADED = 'NOT_LOADED',
-    LOADING_SOURCE_CODE = 'LOADING_SOURCE_CODE',
-    NOT_BOOTSTRAPPED = 'NOT_BOOTSTRAPPED',
-    BOOTSTRAPPING = 'BOOTSTRAPPING',
-    NOT_MOUNTED = 'NOT_MOUNTED',
-    MOUNTING = 'MOUNTING',
-    MOUNTED = 'MOUNTED',
-    UPDATING = 'UPDATING',
-    UNMOUNTING = 'UNMOUNTING',
-    UNLOADING = 'UNLOADING',
-    LOAD_ERROR = 'LOAD_ERROR',
-    SKIP_BECAUSE_BROKEN = 'SKIP_BECAUSE_BROKEN',
-}
-
 export { AppDirective } from './AppDirective';
+export { AppState } from './AppState';
 
 type processStage = () => Promise<void>;
 
@@ -443,6 +430,83 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
     }
 
     /**
+     * What a failed start leaves behind (ADR-0010): the plan is decided by
+     * `planFailure`, this method only applies it.
+     */
+    #failStart(err: AppError): Promise<void> {
+        const plan = planFailure({
+            directive: AppDirective.START,
+            state: this.state,
+            interrupted: err.interrupted,
+        });
+
+        if ('keep' === plan.kind) {
+            this.debug('Starting is interrupted outside mounting, keep the state.');
+            throw err;
+        }
+
+        if ('load-failure' === plan.kind) {
+            const failure = this.hooks.encounterLoadingSourceCodeFailure.call();
+
+            if (failure?.retry) {
+                this.debug(`Set state to LOAD_ERROR when loading source code failed(count: ${failure.count}).`);
+                this.#state = AppState.LOAD_ERROR;
+            } else {
+                this.#state = AppState.SKIP_BECAUSE_BROKEN;
+            }
+
+            throw err;
+        }
+
+        if ('unmount' === plan.kind) {
+            this.debug(
+                err.interrupted
+                    ? 'Unmount immediately when mounting interrupted.'
+                    : 'Unmount immediately when mounting failed.'
+            );
+
+            return promiseIgnoreCatch(this.#lifecycle.unmount()).then(() => {
+                this.#state = plan.state;
+                throw err;
+            });
+        }
+
+        this.#state = plan.state;
+        throw err;
+    }
+
+    #failStop(err: AppError): Promise<void> {
+        const plan = planFailure({
+            directive: AppDirective.STOP,
+            state: this.state,
+            interrupted: err.interrupted,
+        });
+
+        if ('state' === plan.kind) {
+            this.#state = plan.state;
+        } else {
+            this.debug('Stopping is interrupted, keep the state.');
+        }
+
+        return promiseIgnoreCatch(this.hooks.stoperror.promise(err)).then(() => Promise.reject(err));
+    }
+
+    #failUpdate(err: AppError): Promise<void> {
+        const plan = planFailure({
+            directive: AppDirective.UPDATE,
+            state: this.state,
+            interrupted: err.interrupted,
+        });
+
+        if ('state' === plan.kind) {
+            // An interrupted update still leaves a mounted app behind.
+            this.#state = plan.state;
+        }
+
+        return promiseIgnoreCatch(this.hooks.updateerror.promise(err)).then(() => Promise.reject(err));
+    }
+
+    /**
      * The prologue shared by start/stop/update: refuse to go on once unload()
      * locked the app, become the latest directive, and give back what to run
      * after the in-flight work has settled.
@@ -513,32 +577,22 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
             return promiseIgnoreCatch(inFlight).then(waitToStart);
         }
 
-        // Nothing to wait for, we check the state.
+        // Nothing to wait for: what the state allows is a table (ADR-0010).
+        const admission = admit({
+            directive: AppDirective.START,
+            state: this.state,
+            startingInFlight: Boolean(this.#work.starting),
+            waitWhenStop: false,
+            subject: `${this}`,
+        });
 
-        switch (this.state) {
-            /* eslint-disable no-fallthrough */
-            /* istanbul ignore next: never be this state */
-            case AppState.MOUNTING:
-            /* istanbul ignore next: never be this state */
-            case AppState.LOADING_SOURCE_CODE:
-            /* istanbul ignore next: never be this state */
-            case AppState.BOOTSTRAPPING:
-            /* istanbul ignore next: never be this state */
-            case AppState.UNMOUNTING:
-            /* istanbul ignore next: never be this state */
-            case AppState.UNLOADING:
-            /* istanbul ignore next: never be this state */
-            case AppState.UPDATING:
-                // There must be one of #startingPromise/#stoppingPromise/#unloadingPromise exists.
-                return Promise.reject(Error(`${this} never hits ${this.state} in starting.`));
-            /* eslint-enable no-fallthrough */
-            case AppState.MOUNTED:
-                // The app has already mounted, we needn't start again, return immediately.
-                // Notice that when MOUNTED, the #startingPromise may not have been fulfilled, but we have checked it above.
-                debug('Start() is finished immediately cause state=%s can be treated as started.', this.state);
-                return Promise.resolve();
-            case AppState.SKIP_BECAUSE_BROKEN:
-                return Promise.reject(Error(`${this} cannot start when broken.`));
+        if ('reject' === admission.kind) {
+            return Promise.reject(Error(admission.reason));
+        }
+
+        if ('resolve' === admission.kind) {
+            debug('Start() is finished immediately cause state=%s can be treated as started.', this.state);
+            return Promise.resolve();
         }
 
         // Now this.state can only be NOT_*
@@ -626,51 +680,7 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
                     this.#state = AppState.MOUNTED;
                     return promiseIgnoreCatch(this.hooks.afterstart.promise());
                 },
-                (err: AppError) => {
-                    debug('Encounter error: %O.', err);
-
-                    if (err.interrupted) {
-                        debug('Starting is interrupted.');
-
-                        if (this.state === AppState.MOUNTING) {
-                            debug('Unmount immediately when mounting interrupted.');
-                            // REVIEW is unmount necessary?
-                            // Interrupted in mounting indicates that there is a stop/unload following.
-                            return promiseIgnoreCatch(this.#lifecycle.unmount()).then(() => {
-                                this.#state = AppState.NOT_MOUNTED;
-
-                                throw err;
-                            });
-                        } else {
-                            // NOT_LOADED/NOT_BOOTSTRAPPED/NOT_MOUNTED/LOAD_ERROR
-                            debug("Don't change state when interrupted beside mounting.");
-                            throw err;
-                        }
-                    } else {
-                        if (this.state === AppState.MOUNTING) {
-                            debug('Unmount immediately when mounting failed.');
-                            return promiseIgnoreCatch(this.#lifecycle.unmount()).then(() => {
-                                this.#state = AppState.SKIP_BECAUSE_BROKEN;
-
-                                throw err;
-                            });
-                        } else if (this.state === AppState.LOADING_SOURCE_CODE) {
-                            const failure = this.hooks.encounterLoadingSourceCodeFailure.call();
-                            if (failure?.retry) {
-                                debug(
-                                    `Set state to LOAD_ERROR when loading source code failed(count: ${failure.count}).`
-                                );
-                                this.#state = AppState.LOAD_ERROR;
-
-                                throw err;
-                            }
-                        }
-                    }
-
-                    this.#state = AppState.SKIP_BECAUSE_BROKEN;
-
-                    throw err;
-                }
+                (err: AppError) => this.#failStart(err)
             )
             .catch((error: AppError) =>
                 promiseIgnoreCatch(this.hooks.starterror.promise(error)).then(() => Promise.reject(error))
@@ -715,55 +725,27 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
             return promiseIgnoreCatch(inFlight).then(waitToStop);
         }
 
-        switch (this.state) {
-            /* eslint-disable no-fallthrough */
-            /* istanbul ignore next: never be this state */
-            case AppState.UNLOADING: // next NOT_LOADED
-            /* istanbul ignore next: never be this state */
-            case AppState.UNMOUNTING: // NOT_MOUNT or SKIP_BECAUSE_BROKEN
-            /* istanbul ignore next: never be this state */
-            case AppState.UPDATING: // next MOUNTED or SKIP_BECAUSE_BROKEN
-                // There must be one of #updatingPromise/#stoppingPromise/#unloadingPromise exists.
-                return Promise.reject(Error(`${this} never hits ${this.state} in stopping.`));
-            /* eslint-enable no-fallthrough */
-            case AppState.LOAD_ERROR:
-            case AppState.SKIP_BECAUSE_BROKEN:
-                // Notice that the #startingPromise may not have been finished
-                debug('Stop() is finished immediately cause state=%s can be treated as stopped.', this.state);
+        // The app may ask to wait for loading or bootstrapping before it stops.
+        const waitWhenStop =
+            AppState.LOADING_SOURCE_CODE === this.state || AppState.BOOTSTRAPPING === this.state
+                ? Boolean(this.hooks.waitForLoadingOrBootstrappingWhenStop.call()?.wait)
+                : false;
 
-                if (!this.#work.starting) {
-                    return Promise.resolve();
-                }
+        const admission = admit({
+            directive: AppDirective.STOP,
+            state: this.state,
+            startingInFlight: Boolean(this.#work.starting),
+            waitWhenStop,
+            subject: `${this}`,
+        });
 
-                /* istanbul ignore next: difficult to enter  */
-                break;
-            case AppState.NOT_LOADED: // next LOADING_SOURCE_CODE
-            case AppState.NOT_BOOTSTRAPPED: // next BOOTSTRAPPING
-            case AppState.NOT_MOUNTED: // next MOUNTING
-                debug(
-                    'Stop() is finished immediately cause under state=%s, even #startingPromise exists, it will be interrupted soon.',
-                    this.state
-                );
+        if ('reject' === admission.kind) {
+            return Promise.reject(Error(admission.reason));
+        }
 
-                if (!this.#work.starting) {
-                    return Promise.resolve();
-                }
-
-                break;
-            case AppState.LOADING_SOURCE_CODE: // next NOT_BOOTSTRAPPED or SKIP_BECAUSE_BROKEN
-            case AppState.BOOTSTRAPPING: // next NOT_MOUNTED or SKIP_BECAUSE_BROKEN
-                if (this.hooks.waitForLoadingOrBootstrappingWhenStop.call()?.wait) {
-                    debug('Wait for loading or bootstrapping to finish up when stopping.');
-                    break;
-                }
-                // Under these states, we don't have to wait for "#startingPromise" to finish up,
-                // cause we assume that app under these states do not use domElement.
-                // But this means that the "#state" may not be xING after stop.
-                debug(
-                    "stop() is finished immediately cause under state=%s, even #startingPromise exists, it's final state all can be treated as stopped",
-                    this.state
-                );
-                return Promise.resolve();
+        if ('resolve' === admission.kind) {
+            debug('Stop() is finished immediately cause state=%s can be treated as stopped.', this.state);
+            return Promise.resolve();
         }
 
         // The existing of a starting does not always block stopping. In fact,
@@ -821,22 +803,7 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
                     this.#state = AppState.NOT_MOUNTED;
                     return promiseIgnoreCatch(this.hooks.afterstop.promise());
                 },
-                (err: AppError) => {
-                    debug('Encounter error: %O.', err);
-
-                    if (err.interrupted) {
-                        /* istanbul ignore if: unmount lifecycle cannot be suspended */
-                        if (this.state === AppState.UNMOUNTING) {
-                            debug('Stopping is interrupted inside lifecycle fns.');
-                        } else {
-                            debug('Stopping is interrupted outside lifecycle fns.');
-                        }
-                    } else {
-                        this.#state = AppState.SKIP_BECAUSE_BROKEN;
-                    }
-
-                    return promiseIgnoreCatch(this.hooks.stoperror.promise(err)).then(() => Promise.reject(err));
-                }
+                (err: AppError) => this.#failStop(err)
             )
             .finally(() => {
                 debug('Clear #stoppingPromise.');
@@ -877,29 +844,16 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
             return promiseIgnoreCatch(inFlight).then(waitToUpdate);
         }
 
-        switch (this.state) {
-            case AppState.NOT_LOADED:
-            case AppState.NOT_BOOTSTRAPPED:
-            case AppState.NOT_MOUNTED:
-            case AppState.LOAD_ERROR:
-            case AppState.SKIP_BECAUSE_BROKEN:
-                return Promise.reject(Error(`${this} cannot update in ${this.state}.`));
-            /* eslint-disable no-fallthrough */
-            /* istanbul ignore next: never be this state */
-            case AppState.BOOTSTRAPPING:
-            /* istanbul ignore next: never be this state */
-            case AppState.LOADING_SOURCE_CODE:
-            /* istanbul ignore next: never be this state */
-            case AppState.MOUNTING:
-            /* istanbul ignore next: never be this state */
-            case AppState.UNMOUNTING:
-            /* istanbul ignore next: never be this state */
-            case AppState.UNLOADING:
-            /* istanbul ignore next: never be this state */
-            case AppState.UPDATING:
-                // Under these states, existing of one of #startingPromise/#stoppingPromise/#unloadingPromise/#unloadingPromise is expected.
-                return Promise.reject(Error(`${this} never hits ${this.state} in updating.`));
-            /* eslint-enable no-fallthrough */
+        const admission = admit({
+            directive: AppDirective.UPDATE,
+            state: this.state,
+            startingInFlight: Boolean(this.#work.starting),
+            waitWhenStop: false,
+            subject: `${this}`,
+        });
+
+        if ('reject' === admission.kind) {
+            return Promise.reject(Error(admission.reason));
         }
 
         debug("Let's create #updatingPromise.");
@@ -927,23 +881,7 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
                 this.#state = AppState.MOUNTED;
                 return promiseIgnoreCatch(this.hooks.afterupdate.promise());
             })
-            .catch((err: AppError) => {
-                debug('Encounter error: %O.', err);
-
-                if (err.interrupted) {
-                    if (this.state === AppState.UPDATING) {
-                        debug('Updating is interrupted inside lifecycle fns.');
-                    } else {
-                        debug('Updating is interrupted outside lifecycle fns.');
-                    }
-                    // set MOUNTED when updating interrupted for next stopping/unloading
-                    this.#state = AppState.MOUNTED;
-                } else {
-                    this.#state = AppState.SKIP_BECAUSE_BROKEN;
-                }
-
-                return promiseIgnoreCatch(this.hooks.updateerror.promise(err)).then(() => Promise.reject(err));
-            })
+            .catch((err: AppError) => this.#failUpdate(err))
             .finally(() => {
                 debug('Clear #updatingPromise.');
                 this.#work.updating = null;

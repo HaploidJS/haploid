@@ -24,4 +24,5 @@
 | [0018](0018-directive-prologue.md)                 | 指令前奏与指令枚举归位   | Accepted                     |
 | [0019](0019-container-registry.md)                 | 容器注册表的不变量       | Accepted                     |
 | [0020](0020-web-component-events.md)               | web components 的事件镜像 | Accepted                    |
+| [0021](0021-app-state-admission.md)                | 状态准入与失败计划       | Accepted                     |
 | [0022](0022-hook-event-table.md)                   | hook 与 event 的显式桥接表 | Accepted                   |
