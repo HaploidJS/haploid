@@ -185,9 +185,11 @@ describe('executeEntryAndGetLifecycle', () => {
     });
 
     it('jsExportType=esm', async () => {
+        // An ES module runs in the host realm, so it cannot be evaluated by the
+        // sandbox engine (it rejects on purpose).
         const chrome = new Chrome({
             name: 'foo',
-            sandbox: true,
+            sandbox: false,
             jsExportType: 'esm',
         });
 
@@ -255,9 +257,10 @@ describe('executeEntryAndGetLifecycle', () => {
     });
 
     it('refer to isESM when jsExportType=undefined', async () => {
+        // See the note above: an ES module cannot be evaluated in the sandbox.
         const chrome = new Chrome({
             name: 'foo',
-            sandbox: true,
+            sandbox: false,
         });
         const lf = await chrome.executeEntryAndGetLifecycle(
             new ScriptNode({
@@ -455,9 +458,10 @@ describe('launch', () => {
     });
 
     it('options.urlRewrite is called', async () => {
+        // An ES module cannot be evaluated in the sandbox.
         const chrome = new Chrome({
             name: 'foo',
-            sandbox: true,
+            sandbox: false,
             urlRewrite(url): string {
                 return url.replace('ftp', 'http');
             },
