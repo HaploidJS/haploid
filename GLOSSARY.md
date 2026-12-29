@@ -20,6 +20,8 @@ haploid 的领域语言。写代码、写文档、提 issue 时用这里的词�
 | **指令（Directive）** | 对应用下达的一次动作：start / stop / update / unload。同一时刻只有最新指令有效 | `AppDirective`，见 [ADR-0002](docs/adr/0002-app-directive-arbitration.md) |
 | **中断（interrupted）** | 一个阶段因为新指令而提前放弃，不是失败 | `AppError.interrupted` |
 | **在途工作（in-flight work）** | 一个指令留下的、还没结束的 promise；新指令要先等它 | `InFlightWork` |
+| **准入（admission）** | 一个状态允不允许一条指令开始；非法迁移可断言 | `AppCoordinator.admit`，见 [ADR-0021](docs/adr/0021-app-state-admission.md) |
+| **失败计划（failure plan）** | 一条指令失败后该进哪个状态；`SKIP_BECAUSE_BROKEN` 终态 | `AppCoordinator.planFailure` |
 | **激活（activation）** | 把一个应用挂到容器根节点上的过程 | `Container.activateAppByName` |
 | **激活代际（activation generation）** | 一次激活的令牌；await 之后若出现更新的代际，本次激活让位 | `createClaimArbiter`，见 [ADR-0003](docs/adr/0003-activation-generation.md) |
 | **导航代际（navigation generation）** | 一次导航的令牌；被否决的导航不占用代际，因此不影响前一个 | `createReserveArbiter` |

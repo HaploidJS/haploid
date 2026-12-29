@@ -4,7 +4,7 @@
 import './internalPlugins';
 
 export type { App, AppAPI, AppHooks } from './App';
-export { AppState } from './App';
+export { AppState } from './AppState';
 export { AppDirective } from './AppDirective';
 export type { AppEvent } from './App';
 export { AppError } from './AppError';
