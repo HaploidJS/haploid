@@ -28,6 +28,10 @@ export type {
     Sandbox,
     ResourceFetchingOptions,
     JSExportType,
+    ESEngineOptions,
+    IgnoreAsset,
+    AppEntry,
+    EntryType,
 } from './Def';
 export * from './Container';
 export { ManualContainer } from './ManualContainer';

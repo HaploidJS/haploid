@@ -1,5 +1,5 @@
 import { resolveAssetsFromEntry } from '../utils/resolveAssetsFromEntry';
-import { parseIgnoreAsset } from '../utils/parseIgnoreAsset';
+import { filterIgnoredAssets } from '../utils/assets';
 
 import { type Transformable, normalizeTransformable } from '../utils/Transformable';
 import type { ScriptNode, StyleNode } from '../node/';
@@ -71,12 +71,12 @@ export function createLoadFromEntryPlugin<AdditionalOptions, CustomProps>(): App
 
             debug('Assets resolved: %O.', assets);
 
-            const { scripts, styles, isHTML, headHTML, bodyHTML, title } = assets;
+            const { isHTML, headHTML, bodyHTML, title } = assets;
 
-            const ignoreAsset = parseIgnoreAsset(options.ignoreAsset);
+            const { scripts, styles } = filterIgnoredAssets(assets, options.ignoreAsset);
 
             if (isHTML) {
-                newEnv.__INJECTED_PUBLIC_PATH_BY_HAPLOID__ = getPublicPath(entry.url);
+                newEnv.__INJECTED_PUBLIC_PATH_BY_HAPLOID__ = getPublicPath(entry.url.trim());
             }
 
             const preserveHTML =
@@ -87,8 +87,8 @@ export function createLoadFromEntryPlugin<AdditionalOptions, CustomProps>(): App
                 presetBodyHTML: preserveHTML ? bodyHTML : undefined,
                 title,
                 baseURI: isHTML ? entry.url : undefined,
-                scripts: scripts.filter(s => (s.src ? !ignoreAsset(s.src) : true)),
-                styles: styles.filter(s => (s.href ? !ignoreAsset(s.href) : true)),
+                scripts,
+                styles,
             };
         }
 

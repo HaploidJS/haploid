@@ -5,8 +5,7 @@ import { ScriptNode, StyleNode } from '../node/';
 
 import { fetchWithTimeoutAndRetry } from '../utils/fetchWithTimeoutAndRetry';
 import { parseUri } from '../utils/navigateToUrl';
-import { toAbsolutePath } from '../utils/url';
-import { isEsmModule, selectEntryScripts } from './entryScripts';
+import { buildAssetNodes } from './assets';
 
 type Versionable<T, V> = T & { version: V };
 
@@ -26,7 +25,8 @@ export async function resolveAssetsFromEntry(entry: AppEntry): Promise<{
 }> {
     debug('Call resolveAssetsFromEntry(%O).', entry);
 
-    entry.url = entry.url.trim();
+    // The entry of the caller is not modified.
+    const url = entry.url.trim();
 
     let entryPathname: string;
     let entryHref: string;
@@ -34,13 +34,13 @@ export async function resolveAssetsFromEntry(entry: AppEntry): Promise<{
     try {
         // Based on location.href is not so reasonable, as it always changes.
         // The entry.url is expected to be absolute.
-        const { pathname, href } = new URL(entry.url, location.href);
+        const { pathname, href } = new URL(url, location.href);
         entryPathname = pathname.toLowerCase();
         entryHref = href;
     } catch (e) {
         console.warn('Parse entry as URL failed: ', e);
 
-        const { pathname, href } = parseUri(entry.url);
+        const { pathname, href } = parseUri(url);
         entryPathname = pathname.toLowerCase();
         entryHref = href;
     }
@@ -74,7 +74,7 @@ export async function resolveAssetsFromEntry(entry: AppEntry): Promise<{
     }
 
     const entryResponse = await fetchWithTimeoutAndRetry(
-        entry.url,
+        url,
         entry.requestInit,
         entry.timeout ?? FETCH_ENTRY_TIMEOUT,
         entry.retries
@@ -112,20 +112,15 @@ export async function resolveAssetsFromEntry(entry: AppEntry): Promise<{
                 });
             }
 
-            const isModule = isEsmModule(fullAssetsMap.module) ? 'module' : undefined;
+            // The urls of the assets are relative to the entry.
+            const { scripts, styles } = buildAssetNodes(fullAssetsMap, entryHref);
 
             return {
                 isJSON: true,
                 lastModified,
                 jsExportType: fullAssetsMap.module,
-                styles: fullAssetsMap.initial.css.map(css => new StyleNode({ href: toAbsolutePath(css, entryHref) })),
-                scripts: selectEntryScripts(fullAssetsMap.initial.js, fullAssetsMap.module).map(
-                    js =>
-                        new ScriptNode({
-                            type: isModule,
-                            src: toAbsolutePath(js, entryHref),
-                        })
-                ),
+                scripts,
+                styles,
             };
         }
         // HTML entry
@@ -230,6 +225,6 @@ export async function resolveAssetsFromEntry(entry: AppEntry): Promise<{
             };
         }
         default:
-            throw Error(`Unrecognized entry format: ${entry.url}.`);
+            throw Error(`Unrecognized entry format: ${url}.`);
     }
 }
