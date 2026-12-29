@@ -109,3 +109,21 @@ describe('resolve env from proxy', () => {
         expect(Reflect.get(window, '__DEV__')).toBe(1);
     });
 });
+
+describe('ES modules in the sandbox', () => {
+    it('rejects instead of running the module in the host realm', async () => {
+        const win = new WindowNode('test', {});
+        const engine = createESEngine(true, win);
+
+        await expect(
+            Promise.resolve(
+                engine.execScript(
+                    new ScriptNode({
+                        src: 'https://example.com/module.mjs',
+                        type: 'module',
+                    })
+                )
+            )
+        ).rejects.toThrow(/import\(\) runs in the host realm/);
+    });
+});

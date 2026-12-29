@@ -20,6 +20,15 @@ haploid 对子应用的隔离有两层：`sandbox` 代理模式（`WindowNode` +
 2. iframe 隔离作为**独立提案**：需要明确的威胁模型、性能预算与 keep-alive/preload 兼容性评估后再实施；当前仅在本文登记触发条件（合规要求强隔离、宿主无法接受任何全局共享）。
 3. 将全局键控制在 `__HAPLOID_*` 命名空间（见 ADR-0008），并把 `escapeKeys` 写入部署建议，降低影子层逃逸面。
 
+## 补充决定（2026-12-29）
+
+沙箱模式下的 ESM 此前只打印一句警告就退回宿主 realm 求值——`import()` 由宿主文档的模块加载器执行，
+顶层 `window` 就是宿主 window，BOM shadow 层的隔离对 ESM 完全失效。
+
+决定：**fail closed**。`ShadowESEngine.execESMScript` 直接 reject（错误信息说明原因），
+而不是静默降级；`ESEngine` 的 interface 也写明契约——"要么在自己的 realm 里求值，要么 reject"。
+真正隔离 ESM 需要 seam 增加"求值上下文"这一维，属于另一个立项。
+
 ## 后果
 
 - 保持 DOM 一致性与调度性能优势；隔离强度叙事需面向客户明确说明。

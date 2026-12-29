@@ -10,9 +10,13 @@ export class ShadowESEngine extends BaseESEngine {
         return 'chrome:ShadowESEngine';
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars
     protected override execESMScript<T = any>(script: ScriptNode): Promise<T> {
-        console.warn(`ESM cannot be evaluated in sandbox temporarily.`);
-        return super.execESMScript(script);
+        // An ES module is loaded by the host document's module loader, so it
+        // would run with the host's globals: the isolation this engine exists
+        // for would be lost silently. Fail instead of pretending.
+        return Promise.reject(
+            Error(`${this} cannot evaluate an ES module in the sandbox: import() runs in the host realm.`)
+        );
     }
 }
