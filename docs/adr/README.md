@@ -19,3 +19,4 @@
 | [0013](0013-public-surface-closure.md)            | 公开 interface 必须自闭合    | Accepted                     |
 | [0014](0014-asset-resolution.md)                  | 资产解析：一份 module        | Accepted                     |
 | [0015](0015-navigation-cycle.md)                   | 导航协议沉进 NavigationCycle | Accepted                     |
+| [0016](0016-in-flight-order.md)                    | 指令等待顺序成为一张表   | Accepted                     |

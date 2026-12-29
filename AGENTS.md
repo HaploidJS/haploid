@@ -26,7 +26,9 @@
 
 ## 源码布局
 
-- `src/index.ts` 是公开 API 唯一入口：所有类型在此 re-export，内置插件以副作用 import 注册——**新增插件必须在此 import**。
+- `GLOSSARY.md` 是领域词汇表（App/Container/Chrome/指令/挂载账本/导航周期…），写代码与文档时用那里的词；`docs/adr/` 记录架构取舍，改动前先读相关的 ADR。
+- `src/index.ts` 是公开 API 唯一入口：所有类型在此 re-export，内置插件以副作用 import 注册——**新增插件必须在此 import**。入口导出的类型所引用的每个类型名都必须能从入口 import（`src/__tests__/PublicSurface.spec.ts` 钉住这条规则）。
+- 几个"一个概念一个 module"的地方：`src/utils/EventBus.ts`（事件管道 + hook→event 桥接）、`src/InFlightWork.ts`（指令等待顺序表）、`src/router/NavigationCycle.ts`（一次导航的协议）、`src/utils/globalPatches.ts`（全局补丁登记，安装/卸载成对）、`src/utils/assets.ts`（资产表 → 节点）。
 - `src/tapable/` 是 vendored JS；`src/**/*.js` 与 `src/tapable/` 被 eslint/prettier 忽略，不按 TS 规则修改。
 - Rollup 输出 `cjs/esm/system/umd` × `dev/min` 共 8 个产物到 `dist/`，同时产出 `types/src` 声明；banner 自动注入 package.json 的 name/version。
 - `src/web-components.ts` 提供 `registerWebComponents()` custom element 封装。
