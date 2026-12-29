@@ -1,13 +1,23 @@
 import { Debugger } from '../utils/Debugger';
 import { registerGlobalPatch, restoreGlobalPatch } from '../utils/globalPatches';
 
-import type { CancelableEventRecord } from './types';
-
 export type RouteEventName = 'popstate' | 'hashchange';
 
 type RoutingEvent = HashChangeEvent | PopStateEvent;
 
 const ROUTING_EVENT_NAMES: ReadonlyArray<string> = ['popstate', 'hashchange'];
+
+/**
+ * A queued event.
+ *
+ * There are two states: approved (it may be fired) and not approved yet.
+ * An event that must never fire is dropped from the queue instead of being
+ * marked, so the record needs no third state.
+ */
+interface DelayedEventRecord {
+    event: RoutingEvent;
+    approved: boolean;
+}
 
 /**
  * Captures listeners registered for routing events and replays them in order
@@ -17,7 +27,7 @@ const ROUTING_EVENT_NAMES: ReadonlyArray<string> = ['popstate', 'hashchange'];
  * consumers can veto a navigation before the app reacts.
  */
 export class DelayedEventDispatcher extends Debugger {
-    #sequence: CancelableEventRecord[] = [];
+    #sequence: DelayedEventRecord[] = [];
 
     readonly #originalAdd: typeof window.addEventListener;
 
@@ -130,15 +140,7 @@ export class DelayedEventDispatcher extends Debugger {
     }
 
     public enqueue(event: RoutingEvent): void {
-        this.#sequence.push({ event });
-    }
-
-    public cancel(event: RoutingEvent): void {
-        const record = this.#sequence.find(item => item.event === event);
-
-        if (record) {
-            record.isCanceled = true;
-        }
+        this.#sequence.push({ event, approved: false });
     }
 
     /**
@@ -148,7 +150,7 @@ export class DelayedEventDispatcher extends Debugger {
         const record = this.#sequence.find(item => item.event === event);
 
         if (record) {
-            record.isCanceled = false;
+            record.approved = true;
         }
     }
 
@@ -160,9 +162,9 @@ export class DelayedEventDispatcher extends Debugger {
     }
 
     /**
-     * Fire every delayed event queued up to and including `event`, except the
-     * cancelled ones. See Router's historical comment: only the specified event
-     * is guaranteed to be fired, earlier ones may still be cancelled later.
+     * Fire every approved delayed event queued up to and including `event`.
+     * Only the specified event is guaranteed to be fired; earlier ones may
+     * still be waiting for their own approval.
      */
     public flushUntil(event: RoutingEvent): void {
         const idx = this.#sequence.findIndex(item => item.event === event);
@@ -173,14 +175,12 @@ export class DelayedEventDispatcher extends Debugger {
             return;
         }
 
-        if (this.#sequence[idx].isCanceled !== false) {
+        if (!this.#sequence[idx].approved) {
             console.warn('Cannot fire a delayed event which is not approved, this should not happen.', event);
             return;
         }
 
-        let eventsToBeFired = this.#sequence.splice(0, idx + 1);
-        this.debug('Events before this one are %O, now remove the ones isCanceled !== false .', eventsToBeFired);
-        eventsToBeFired = eventsToBeFired.filter(item => item.isCanceled === false);
+        const eventsToBeFired = this.#sequence.splice(0, idx + 1).filter(item => item.approved);
         this.debug('Fire delayed events from head to %d: %O.', idx, eventsToBeFired);
 
         for (const { event: delayed } of eventsToBeFired) {
