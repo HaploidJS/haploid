@@ -12,7 +12,7 @@ import { Chrome } from './chrome/Chrome';
 import { Atomic } from './Atomic';
 
 import { ProtectedEventEmitter } from './utils/ProtectedEventEmitter';
-import { EventBus, bridgeHooksToEvents } from './utils/EventBus';
+import { EventBus, bridgeHooksToEvents, type HookEventTable } from './utils/EventBus';
 import { promiseIgnoreCatch } from './utils/promiseIgnoreCatch';
 import { normalizeTransformable } from './utils/Transformable';
 import { reasonableTime } from './utils/reasonableTime';
@@ -39,8 +39,6 @@ export interface AppEvent {
 
     beforeunload: void;
     afterunload: void;
-    // TODO to be supported
-    unloaderror: AppError;
 }
 
 // respect to single-spa
@@ -62,6 +60,34 @@ export enum AppState {
 export { AppDirective } from './AppDirective';
 
 type processStage = () => Promise<void>;
+
+/**
+ * The hooks that are also events, one row per hook.
+ *
+ * See `bridgeHooksToEvents`: the table is what keeps the hook list and the
+ * event list from drifting.
+ */
+const APP_HOOK_EVENTS: HookEventTable<AppHooks, AppEvent> = {
+    encounterUnmountFailure: null,
+    encounterLoadingSourceCodeFailure: null,
+    waitForLoadingOrBootstrappingWhenStop: null,
+    resolveAssets: null,
+    resolveEnvVariables: null,
+    beforeload: 'beforeload',
+    afterload: 'afterload',
+    loaderror: 'loaderror',
+    beforestart: 'beforestart',
+    afterstart: 'afterstart',
+    starterror: 'starterror',
+    beforestop: 'beforestop',
+    afterstop: 'afterstop',
+    stoperror: 'stoperror',
+    beforeupdate: 'beforeupdate',
+    afterupdate: 'afterupdate',
+    updateerror: 'updateerror',
+    beforeunload: 'beforeunload',
+    afterunload: 'afterunload',
+};
 
 export type AppHooks = {
     encounterUnmountFailure: SyncBailHook<void, { ignore: boolean } | void>;
@@ -228,12 +254,13 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
 
         this.#lifecycle = new Lifecycle<CustomProps>({ ...options });
 
-        bridgeHooksToEvents<AppEvent>(
+        bridgeHooksToEvents(
             this.hooks,
             (event, payload): void => {
                 this.emit(event, payload);
             },
-            String(this)
+            String(this),
+            APP_HOOK_EVENTS
         );
     }
 
