@@ -1,7 +1,8 @@
 import { SyncBailHook, AsyncSeriesHook, AsyncSeriesBailHook, AsyncSeriesWaterfallHook } from './tapable/index';
 import type { AppOptions, LifecycleFns, AppTimeouts, ChromeOptions, OptionsFromResolving } from './Def';
 import { AppError } from './AppError';
-import { decideAfterWait, assertNotInterrupted, DirectiveName } from './AppCoordinator';
+import { decideAfterWait, assertNotInterrupted } from './AppCoordinator';
+import { AppDirective } from './AppDirective';
 import { firstInFlight, secondInFlight, type InFlightWork } from './InFlightWork';
 import { getUniversalAppLoadAtomic } from './load-atomic';
 import { Lifecycle, LifecycleAPI } from './Lifecycle';
@@ -15,11 +16,6 @@ import { EventBus, bridgeHooksToEvents } from './utils/EventBus';
 import { promiseIgnoreCatch } from './utils/promiseIgnoreCatch';
 import { normalizeTransformable } from './utils/Transformable';
 import { reasonableTime } from './utils/reasonableTime';
-
-function toDirectiveName(directive: AppDirective): DirectiveName {
-    // AppDirective values are exactly these strings; a cast keeps this module free of a cycle.
-    return directive as unknown as DirectiveName;
-}
 import { freezeProjection } from './utils/freezeProjection';
 
 export interface AppEvent {
@@ -63,13 +59,7 @@ export enum AppState {
     SKIP_BECAUSE_BROKEN = 'SKIP_BECAUSE_BROKEN',
 }
 
-export enum AppDirective {
-    IDLE = 'idle',
-    START = 'start',
-    STOP = 'stop',
-    UPDATE = 'update',
-    UNLOAD = 'unload',
-}
+export { AppDirective } from './AppDirective';
 
 type processStage = () => Promise<void>;
 
@@ -426,6 +416,44 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
     }
 
     /**
+     * The prologue shared by start/stop/update: refuse to go on once unload()
+     * locked the app, become the latest directive, and give back what to run
+     * after the in-flight work has settled.
+     *
+     * @returns null when the directive has to be refused.
+     */
+    #beginDirective(options: {
+        directive: AppDirective;
+        continueWith: readonly AppDirective[];
+        /** Human readable form of the directive, e.g. "starting". */
+        subject: string;
+        /** Run the directive again after a wait. */
+        reenter: () => Promise<void>;
+        debug: (message: string) => void;
+    }): (() => Promise<void>) | null {
+        if (this.#latestDirective === AppDirective.UNLOAD) {
+            return null;
+        }
+
+        this.#latestDirective = options.directive;
+
+        return (): Promise<void> => {
+            const decision = decideAfterWait({
+                latestDirective: this.#latestDirective,
+                continueWith: options.continueWith,
+                subject: `${this} ${options.subject}`,
+                debug: options.debug,
+            });
+
+            if (decision === 'reenter') {
+                return options.reenter();
+            }
+
+            throw Error(`${this} ${options.subject} cancelled by ${this.#latestDirective}.`);
+        };
+    }
+
+    /**
      * Start this application.
      *
      * This may interrupt stopping.
@@ -435,31 +463,21 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
         const debug = this.#getApiDebug('start');
         debug('Call start() under state=%s.', this.state);
 
-        if (this.#latestDirective === AppDirective.UNLOAD) {
+        const waitToStart = this.#beginDirective({
+            directive: AppDirective.START,
+            continueWith: [AppDirective.START, AppDirective.UPDATE],
+            subject: 'starting',
+            reenter: () => this.start(),
+            debug: (message: string) => debug(message),
+        });
+
+        if (!waitToStart) {
             return Promise.reject(Error(`${this} cannot start if unload() called.`));
         }
 
-        this.#latestDirective = AppDirective.START;
-
-        const waitToStart = (): Promise<void> => {
-            // If #latestDirective is stop/unload, we must cancel starting.
-            const decision = decideAfterWait({
-                latestDirective: toDirectiveName(this.#latestDirective),
-                continueWith: ['start', 'update'],
-                subject: `${this} starting`,
-                debug: (message: string) => debug(message),
-            });
-
-            if (decision === 'reenter') {
-                return this.start();
-            }
-
-            throw Error(`${this} starting cancelled by ${this.#latestDirective}.`);
-        };
-
         // The order in which the in-flight work is waited for is a table, see
         // `InFlightWork`: it is the only place that knows which promise wins.
-        const inFlight = firstInFlight('start', this.#work);
+        const inFlight = firstInFlight(AppDirective.START, this.#work);
 
         if (inFlight) {
             debug('Wait for the in-flight work to finish up.');
@@ -501,8 +519,8 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
         const processLoadingSourceCode: processStage = () => {
             // interruptable
             assertNotInterrupted({
-                latestDirective: toDirectiveName(this.#latestDirective),
-                interrupts: ['stop', 'unload'],
+                latestDirective: this.#latestDirective,
+                interrupts: [AppDirective.STOP, AppDirective.UNLOAD],
                 stage: 'loading source code',
                 subject: `${this} starting`,
             });
@@ -518,8 +536,8 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
 
             // interruptable
             assertNotInterrupted({
-                latestDirective: toDirectiveName(this.#latestDirective),
-                interrupts: ['stop', 'unload'],
+                latestDirective: this.#latestDirective,
+                interrupts: [AppDirective.STOP, AppDirective.UNLOAD],
                 stage: 'bootstrapping',
                 subject: `${this} starting`,
             });
@@ -540,8 +558,8 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
 
             // interruptable
             assertNotInterrupted({
-                latestDirective: toDirectiveName(this.#latestDirective),
-                interrupts: ['stop', 'unload'],
+                latestDirective: this.#latestDirective,
+                interrupts: [AppDirective.STOP, AppDirective.UNLOAD],
                 stage: 'mounting',
                 subject: `${this} starting`,
             });
@@ -586,9 +604,7 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
 
                     if (err.interrupted) {
                         debug('Starting is interrupted.');
-                    }
 
-                    if (err.interrupted) {
                         if (this.state === AppState.MOUNTING) {
                             debug('Unmount immediately when mounting interrupted.');
                             // REVIEW is unmount necessary?
@@ -650,29 +666,20 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
         const debug = this.#getApiDebug('stop');
         debug('Call stop() under state=%s.', this.state);
 
-        if (this.#latestDirective === AppDirective.UNLOAD) {
+        const waitToStop = this.#beginDirective({
+            directive: AppDirective.STOP,
+            continueWith: [AppDirective.STOP, AppDirective.UNLOAD],
+            subject: 'stopping',
+            reenter: () => this.stop(),
+            debug: (message: string) => debug(message),
+        });
+
+        if (!waitToStop) {
             return Promise.reject(Error(`${this} cannot stop if unload() called.`));
         }
 
-        this.#latestDirective = AppDirective.STOP;
-
-        const waitToStop = (): Promise<void> => {
-            const decision = decideAfterWait({
-                latestDirective: toDirectiveName(this.#latestDirective),
-                continueWith: ['stop', 'unload'],
-                subject: `${this} stopping`,
-                debug: (message: string) => debug(message),
-            });
-
-            if (decision === 'reenter') {
-                return this.stop();
-            }
-
-            throw Error(`${this} stopping cancelled by ${this.#latestDirective}.`);
-        };
-
         // See `InFlightWork`: the order is a table.
-        const inFlight = firstInFlight('stop', this.#work);
+        const inFlight = firstInFlight(AppDirective.STOP, this.#work);
 
         if (inFlight) {
             debug('Wait for the in-flight work to finish up.');
@@ -735,7 +742,7 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
         // The existing of a starting does not always block stopping. In fact,
         // states beyond MOUNTING all do not have to block. The starting can
         // still run, until it has chance to check the latest directive.
-        const starting = secondInFlight('stop', this.#work);
+        const starting = secondInFlight(AppDirective.STOP, this.#work);
 
         if (starting) {
             debug('Wait for the starting work to finish up.');
@@ -759,8 +766,8 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
             .then(() => {
                 // interruptable
                 assertNotInterrupted({
-                    latestDirective: toDirectiveName(this.#latestDirective),
-                    interrupts: ['start', 'update'],
+                    latestDirective: this.#latestDirective,
+                    interrupts: [AppDirective.START, AppDirective.UPDATE],
                     stage: 'unmounting',
                     subject: `${this} stopping`,
                 });
@@ -823,30 +830,20 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
         const debug = this.#getApiDebug('update');
         debug('Call update(%O) under state=%s.', customProps, this.state);
 
-        if (this.#latestDirective === AppDirective.UNLOAD) {
+        const waitToUpdate = this.#beginDirective({
+            directive: AppDirective.UPDATE,
+            continueWith: [AppDirective.UPDATE, AppDirective.START],
+            subject: 'updating',
+            reenter: () => this.update(customProps),
+            debug: (message: string) => debug(message),
+        });
+
+        if (!waitToUpdate) {
             return Promise.reject(Error(`${this} cannot update if unload() called.`));
         }
 
-        this.#latestDirective = AppDirective.UPDATE;
-
-        const waitToUpdate = (): Promise<void> => {
-            // If #latestDirective is stop/unload, we must cancel updating.
-            const decision = decideAfterWait({
-                latestDirective: toDirectiveName(this.#latestDirective),
-                continueWith: ['update', 'start'],
-                subject: `${this} updating`,
-                debug: (message: string) => debug(message),
-            });
-
-            if (decision === 'reenter') {
-                return this.update(customProps);
-            }
-
-            throw Error(`${this} updating cancelled by ${this.#latestDirective}.`);
-        };
-
         // See `InFlightWork`: the order is a table.
-        const inFlight = firstInFlight('update', this.#work);
+        const inFlight = firstInFlight(AppDirective.UPDATE, this.#work);
 
         if (inFlight) {
             debug('Wait for the in-flight work to finish up.');
@@ -883,8 +880,8 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
         this.#work.updating = promiseIgnoreCatch(this.hooks.beforeupdate.promise())
             .then(() => {
                 assertNotInterrupted({
-                    latestDirective: toDirectiveName(this.#latestDirective),
-                    interrupts: ['stop', 'unload'],
+                    latestDirective: this.#latestDirective,
+                    interrupts: [AppDirective.STOP, AppDirective.UNLOAD],
                     stage: 'updating',
                     subject: `${this} updating`,
                 });
@@ -943,7 +940,7 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
         this.#latestDirective = AppDirective.UNLOAD;
 
         // See `InFlightWork`: the order is a table.
-        const inFlight = firstInFlight('unload', this.#work);
+        const inFlight = firstInFlight(AppDirective.UNLOAD, this.#work);
 
         if (inFlight) {
             debug('Wait for other work to finish up.');

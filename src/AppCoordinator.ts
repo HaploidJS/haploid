@@ -1,10 +1,5 @@
 import { createInterruptedError } from './AppError';
-
-/**
- * String form of `AppDirective`. This module deliberately does not import the
- * enum: it is a pure mechanism and stays independently testable.
- */
-export type DirectiveName = 'idle' | 'start' | 'stop' | 'update' | 'unload';
+import type { AppDirective } from './AppDirective';
 
 /**
  * What the caller should do after an in-flight promise has settled.
@@ -15,11 +10,11 @@ export type DirectiveName = 'idle' | 'start' | 'stop' | 'update' | 'unload';
 export type WaitDecision = 'reenter' | 'cancel';
 
 interface DecisionParams {
-    latestDirective: DirectiveName;
+    latestDirective: AppDirective;
     /**
      * Directives that still permit this operation to continue.
      */
-    continueWith: readonly DirectiveName[];
+    continueWith: readonly AppDirective[];
     /**
      * Human-readable operation label, e.g. `"app starting"`.
      */
@@ -28,11 +23,11 @@ interface DecisionParams {
 }
 
 interface InterruptionParams {
-    latestDirective: DirectiveName;
+    latestDirective: AppDirective;
     /**
      * Directives that interrupt this stage.
      */
-    interrupts: readonly DirectiveName[];
+    interrupts: readonly AppDirective[];
     /**
      * Stage label used in the error message, e.g. `"mounting"`.
      */
