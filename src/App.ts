@@ -20,6 +20,7 @@ function toDirectiveName(directive: AppDirective): DirectiveName {
     // AppDirective values are exactly these strings; a cast keeps this module free of a cycle.
     return directive as unknown as DirectiveName;
 }
+import { freezeProjection } from './utils/freezeProjection';
 
 export interface AppEvent {
     statechange: { prevState: AppState; nextState: AppState };
@@ -253,33 +254,17 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
      * `api` as the supported contract.
      */
     public get api(): AppAPI<AdditionalOptions, CustomProps> {
-        const getOptions = (): AppOptions<CustomProps> & AdditionalOptions => this.#options;
-        const getIsUnloaded = (): boolean => this.isUnloaded;
-        const getState = (): AppState => this.state;
-        const getTimeouts = (): AppTimeouts => this.timeouts;
-        const getLastDirective = (): AppDirective => this.latestDirective;
-        const getAppElement = (): HTMLElement | null => this.appElement;
-
-        if (!this.#apiInstance) {
-            this.#apiInstance = Object.freeze({
-                get state(): AppState {
-                    return getState();
-                },
-                get latestDirective(): AppDirective {
-                    return getLastDirective();
-                },
-                get timeouts(): AppTimeouts {
-                    return getTimeouts();
-                },
-                hooks: this.hooks,
-                name: this.name,
-                get appElement() {
-                    return getAppElement();
-                },
-                load: (): Promise<LifecycleFns<CustomProps>> => {
-                    return this.load();
-                },
-                on: <T extends keyof AppEvent>(
+        this.#apiInstance ??= freezeProjection<AppAPI<AdditionalOptions, CustomProps>>({
+            state: (): AppState => this.state,
+            latestDirective: (): AppDirective => this.latestDirective,
+            timeouts: (): AppTimeouts => this.timeouts,
+            hooks: (): AppHooks => this.hooks,
+            name: (): string => this.name,
+            appElement: (): HTMLElement | null => this.appElement,
+            load: (): AppAPI<AdditionalOptions, CustomProps>['load'] => () => this.load(),
+            on:
+                (): AppAPI<AdditionalOptions, CustomProps>['on'] =>
+                <T extends keyof AppEvent>(
                     event: T,
                     listener: (event: AppEvent[T]) => unknown,
                     context?: unknown
@@ -287,7 +272,9 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
                     this.on(event, listener, context);
                     return this.api;
                 },
-                once: <T extends keyof AppEvent>(
+            once:
+                (): AppAPI<AdditionalOptions, CustomProps>['once'] =>
+                <T extends keyof AppEvent>(
                     event: T,
                     listener: (event: AppEvent[T]) => unknown,
                     context?: unknown
@@ -295,7 +282,9 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
                     this.once(event, listener, context);
                     return this.api;
                 },
-                off: <T extends keyof AppEvent>(
+            off:
+                (): AppAPI<AdditionalOptions, CustomProps>['off'] =>
+                <T extends keyof AppEvent>(
                     event: T,
                     listener: (event: AppEvent[T]) => unknown,
                     context?: unknown
@@ -303,16 +292,11 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
                     this.off(event, listener, context);
                     return this.api;
                 },
-                update: this.update.bind(this),
-                lifecycle: this.lifecycle,
-                get options() {
-                    return getOptions();
-                },
-                get isUnloaded() {
-                    return getIsUnloaded();
-                },
-            });
-        }
+            update: (): AppAPI<AdditionalOptions, CustomProps>['update'] => customProps => this.update(customProps),
+            lifecycle: (): LifecycleAPI<CustomProps> => this.lifecycle,
+            options: (): AppOptions<CustomProps> & AdditionalOptions => this.options,
+            isUnloaded: (): boolean => this.isUnloaded,
+        });
 
         return this.#apiInstance;
     }
