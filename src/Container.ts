@@ -3,6 +3,7 @@ import { AsyncSeriesBailHook } from './tapable/index';
 import { setupAppLoadAtomic } from './load-atomic';
 import { getUniversalDevTool } from './DevTool';
 import { createActivationArbiter } from './utils/ActivationArbiter';
+import type { RerouteDescriptor } from './router/RerouteDescriptor';
 import { App, AppAPI, AppState } from './App';
 import type { AppPlugin } from './Plugin';
 import type { AppOptions } from './Def';
@@ -42,8 +43,28 @@ interface ContainerBaseOptions {
     preload?: PreloadSetting;
 }
 
+/**
+ * A request to activate an application.
+ *
+ * The container needs to know two things: who asked for the activation, and
+ * how to be told that the root DOM is ready for the new app. Before this
+ * existed, the container passed an opaque value through the `afterrootready`
+ * hook and every consumer had to dig it back out with a cast.
+ */
+export type ActivationRequest = {
+    /**
+     * Where the activation comes from: a description for a manual
+     * activation, the navigation descriptor for a routed one.
+     */
+    source: string | RerouteDescriptor;
+    /**
+     * Called when the root DOM is ready for the activated app.
+     */
+    onRootReady?: () => void;
+};
+
 export type ContainerHooks = {
-    afterrootready: AsyncSeriesBailHook<{ source: unknown }, void>;
+    afterrootready: AsyncSeriesBailHook<{ source: ActivationRequest['source'] }, void>;
 };
 
 export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions>
@@ -67,7 +88,7 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
     );
 
     public readonly hooks: ContainerHooks = Object.freeze({
-        afterrootready: new AsyncSeriesBailHook<{ source: unknown }, void>(['arg']),
+        afterrootready: new AsyncSeriesBailHook<{ source: ActivationRequest['source'] }, void>(['arg']),
     });
 
     readonly #lru: LRUStorage;
@@ -346,9 +367,11 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
 
     protected activateAppByName(
         name: string | null,
-        source: unknown
+        request: ActivationRequest
     ): Promise<App<AppAdditionalOptions, unknown> | null> {
         this.debug('Call activateAppByName(%s).', name);
+
+        const { source } = request;
 
         const activationToken = this.#activationArbiter.claim(name);
 
@@ -372,7 +395,11 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
                 // If this stop() is interrupted, the next starting must be after this "then".
                 // If the starting ignored by this stop() exists, it should be interrupted after this "then".
                 // Whatever, in this "then" function, DOM is ready.
-                return this.hooks.afterrootready.promise({ source });
+                return this.hooks.afterrootready.promise({ source }).then(() => {
+                    // The root is ready: tell the caller that asked for this
+                    // activation, so that it can let the navigation go on.
+                    request.onRootReady?.();
+                });
             })
             .then(() => {
                 // Notify first: every navigation gets its noappactivated event,
