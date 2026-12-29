@@ -71,22 +71,22 @@ export function createLoadFromEntryPlugin<AdditionalOptions, CustomProps>(): App
 
             debug('Assets resolved: %O.', assets);
 
-            const { isHTML, headHTML, bodyHTML, title } = assets;
+            const html = 'html' === assets.format ? assets : null;
 
             const { scripts, styles } = filterIgnoredAssets(assets, options.ignoreAsset);
 
-            if (isHTML) {
+            if (html) {
                 newEnv.__INJECTED_PUBLIC_PATH_BY_HAPLOID__ = getPublicPath(entry.url.trim());
             }
 
             const preserveHTML =
-                isHTML && 'undefined' === typeof options.preserveHTML ? true : Boolean(options.preserveHTML);
+                html && 'undefined' === typeof options.preserveHTML ? true : Boolean(options.preserveHTML);
 
             return {
-                presetHeadHTML: preserveHTML ? headHTML : undefined,
-                presetBodyHTML: preserveHTML ? bodyHTML : undefined,
-                title,
-                baseURI: isHTML ? entry.url : undefined,
+                presetHeadHTML: preserveHTML && html ? html.headHTML : undefined,
+                presetBodyHTML: preserveHTML && html ? html.bodyHTML : undefined,
+                title: html ? html.title : undefined,
+                baseURI: html ? entry.url : undefined,
                 scripts,
                 styles,
             };

@@ -11,21 +11,29 @@ export type AssetNodes = {
 };
 
 /**
- * What an entry resolves to.
+ * What an entry resolved to.
  *
- * The flags say which format the entry turned out to be; the html fields are
- * only set for an HTML entry.
+ * The format is the discriminant and every branch carries only its own
+ * fields, so a caller cannot read `headHTML` off a JSON entry - it switches
+ * on the format instead of reading flags and hoping they match.
  */
-export type ResolvedAssets = AssetNodes & {
-    isHTML?: boolean;
-    isJSON?: boolean;
-    isJS?: boolean;
-    headHTML?: string;
-    bodyHTML?: string;
-    title?: string;
-    lastModified?: string;
-    jsExportType?: JSExportType;
-};
+export type ResolvedAssets =
+    | (AssetNodes & {
+          format: 'js';
+          lastModified?: string;
+      })
+    | (AssetNodes & {
+          format: 'json';
+          lastModified?: string;
+          jsExportType: JSExportType;
+      })
+    | (AssetNodes & {
+          format: 'html';
+          lastModified?: string;
+          headHTML: string;
+          bodyHTML: string;
+          title: string;
+      });
 
 /**
  * Build the script and style nodes of an assets map.

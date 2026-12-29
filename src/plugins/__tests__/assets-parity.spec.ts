@@ -120,8 +120,8 @@ describe('assets parity', () => {
 
         const assets = await app.hooks.resolveAssets.promise();
 
-        // The assets map path does not resolve an entry, so it has no flags.
-        expect(assets).not.toHaveProperty('isJSON');
+        // The assets map path does not resolve an entry, so there is no format.
+        expect(assets).not.toHaveProperty('format');
         expect(assets?.scripts.map(script => script.src)).toStrictEqual([INITIAL_JS]);
     });
 

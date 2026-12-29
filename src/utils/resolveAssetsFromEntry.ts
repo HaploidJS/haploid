@@ -37,7 +37,7 @@ export async function resolveAssetsFromEntry(entry: AppEntry): Promise<ResolvedA
     if ((!entry.type && entryPathname.endsWith('.js')) || entry.type === 'js') {
         debug('Treat %s as a non-module JS entry.', entry);
         return {
-            isJS: true,
+            format: 'js',
             styles: [],
             scripts: [
                 new ScriptNode({
@@ -50,7 +50,7 @@ export async function resolveAssetsFromEntry(entry: AppEntry): Promise<ResolvedA
     if ((!entry.type && entryPathname.endsWith('.mjs')) || entry.type === 'mjs') {
         debug('Treat %s as a module JS entry.', entry);
         return {
-            isJS: true,
+            format: 'js',
             // Unnecessary to specify: jsExportType: 'esm',
             styles: [],
             scripts: [
@@ -105,7 +105,7 @@ export async function resolveAssetsFromEntry(entry: AppEntry): Promise<ResolvedA
             const { scripts, styles } = buildAssetNodes(fullAssetsMap, entryHref);
 
             return {
-                isJSON: true,
+                format: 'json',
                 lastModified,
                 jsExportType: fullAssetsMap.module,
                 scripts,
@@ -133,7 +133,7 @@ export async function resolveAssetsFromEntry(entry: AppEntry): Promise<ResolvedA
             const { scripts, styles } = buildDocumentAssetNodes(documentElement, entryHref);
 
             return {
-                isHTML: true,
+                format: 'html',
                 lastModified,
                 headHTML: doc.head.innerHTML,
                 bodyHTML: doc.body.innerHTML,
@@ -168,7 +168,7 @@ export async function resolveAssetsFromEntry(entry: AppEntry): Promise<ResolvedA
                 ) {
                     debug('Detected a ESM JavaScript entry: %s.', entry);
                     return {
-                        isJS: true,
+                        format: 'js',
                         styles: [],
                         scripts: [
                             new ScriptNode({
@@ -182,7 +182,7 @@ export async function resolveAssetsFromEntry(entry: AppEntry): Promise<ResolvedA
 
             debug('Detected a non-ESM JavaScript entry: %s.', entry);
             return {
-                isJS: true,
+                format: 'js',
                 lastModified,
                 styles: [],
                 scripts: [

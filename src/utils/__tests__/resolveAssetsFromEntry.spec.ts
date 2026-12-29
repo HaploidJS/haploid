@@ -2,11 +2,11 @@ import { resolveAssetsFromEntry } from '../../utils/resolveAssetsFromEntry';
 
 describe('resolveAssetsFromEntry by ways', () => {
     it('resolved a non-ESM entry by extension=.js', async () => {
-        const { isJS, styles, scripts } = await resolveAssetsFromEntry({
+        const { format, styles, scripts } = await resolveAssetsFromEntry({
             url: '/a.js',
         });
 
-        expect(isJS).toBe(true);
+        expect(format).toBe('js');
         expect(styles).toHaveLength(0);
         expect(scripts).toHaveLength(1);
         expect(scripts[0].isESM).toBe(false);
@@ -33,10 +33,10 @@ describe('resolveAssetsFromEntry by ways', () => {
 
             const urlObj = new URL(entryUrl, location.href);
 
-            const { isJS, scripts, styles } = await resolveAssetsFromEntry({
+            const { format, scripts, styles } = await resolveAssetsFromEntry({
                 url: entryUrl,
             });
-            expect(isJS).toBe(true);
+            expect(format).toBe('js');
             expect(styles).toHaveLength(0);
             expect(scripts).toHaveLength(1);
             // Relative to entry url, not host url
@@ -45,67 +45,67 @@ describe('resolveAssetsFromEntry by ways', () => {
     });
 
     it('resolved a JSON entry(version1) by extension=.json', async () => {
-        const { isJSON, scripts, styles, jsExportType } = await resolveAssetsFromEntry({
+        const assets = await resolveAssetsFromEntry({
             url: '//localhost:10810/resolveAssetsFromEntry/entry-version1.json',
         });
-        expect(isJSON).toBe(true);
-        expect(styles).toHaveLength(1);
-        expect(scripts).toHaveLength(1);
-        expect(jsExportType).toBe('umd'); // default
-        expect(styles[0].href).toBe(`http://localhost:10810/resolveAssetsFromEntry/initial.css`);
-        expect(scripts[0].src).toBe(`http://localhost:10810/resolveAssetsFromEntry/initial.js`);
+        expect(assets.format).toBe('json');
+        expect(assets.styles).toHaveLength(1);
+        expect(assets.scripts).toHaveLength(1);
+        expect(assets).toMatchObject({ jsExportType: 'umd' }); // default
+        expect(assets.styles[0].href).toBe(`http://localhost:10810/resolveAssetsFromEntry/initial.css`);
+        expect(assets.scripts[0].src).toBe(`http://localhost:10810/resolveAssetsFromEntry/initial.js`);
     });
 
     it('resolved a JSON entry(version2) by extension=.json', async () => {
-        const { isJSON, scripts, styles, jsExportType } = await resolveAssetsFromEntry({
+        const assets = await resolveAssetsFromEntry({
             url: '//localhost:10810/resolveAssetsFromEntry/entry-version2.json',
         });
-        expect(isJSON).toBe(true);
-        expect(styles).toHaveLength(1);
-        expect(scripts).toHaveLength(1);
-        expect(styles[0].href).toBe(`http://localhost:10810/resolveAssetsFromEntry/initial.css`);
-        expect(scripts[0].isESM).toBe(true);
-        expect(jsExportType).toBe('esm');
-        expect(scripts[0].src).toBe(`http://localhost:10810/resolveAssetsFromEntry/initial.js`);
+        expect(assets.format).toBe('json');
+        expect(assets.styles).toHaveLength(1);
+        expect(assets.scripts).toHaveLength(1);
+        expect(assets.styles[0].href).toBe(`http://localhost:10810/resolveAssetsFromEntry/initial.css`);
+        expect(assets.scripts[0].isESM).toBe(true);
+        expect(assets).toMatchObject({ jsExportType: 'esm' });
+        expect(assets.scripts[0].src).toBe(`http://localhost:10810/resolveAssetsFromEntry/initial.js`);
     });
 
     it('resolved a JSON entry by extension=.json with module=module', async () => {
-        const { isJSON, scripts, styles, jsExportType } = await resolveAssetsFromEntry({
+        const assets = await resolveAssetsFromEntry({
             url: '//localhost:10810/resolveAssetsFromEntry/entry-module.json',
         });
-        expect(isJSON).toBe(true);
-        expect(styles).toHaveLength(1);
-        expect(scripts).toHaveLength(1);
-        expect(styles[0].href).toBe(`http://localhost:10810/resolveAssetsFromEntry/initial.css`);
-        expect(scripts[0].isESM).toBe(true);
-        expect(jsExportType).toBe('module');
-        expect(scripts[0].src).toBe(`http://localhost:10810/resolveAssetsFromEntry/initial.js`);
+        expect(assets.format).toBe('json');
+        expect(assets.styles).toHaveLength(1);
+        expect(assets.scripts).toHaveLength(1);
+        expect(assets.styles[0].href).toBe(`http://localhost:10810/resolveAssetsFromEntry/initial.css`);
+        expect(assets.scripts[0].isESM).toBe(true);
+        expect(assets).toMatchObject({ jsExportType: 'module' });
+        expect(assets.scripts[0].src).toBe(`http://localhost:10810/resolveAssetsFromEntry/initial.js`);
     });
 
     it('resolved a JSON entry by extension=.json with module=esm', async () => {
-        const { isJSON, scripts, styles, jsExportType } = await resolveAssetsFromEntry({
+        const assets = await resolveAssetsFromEntry({
             url: '//localhost:10810/resolveAssetsFromEntry/entry-esm.json',
         });
-        expect(isJSON).toBe(true);
-        expect(styles).toHaveLength(1);
-        expect(scripts).toHaveLength(1);
-        expect(styles[0].href).toBe(`http://localhost:10810/resolveAssetsFromEntry/initial.css`);
-        expect(scripts[0].isESM).toBe(true);
-        expect(jsExportType).toBe('esm');
-        expect(scripts[0].src).toBe(`http://localhost:10810/resolveAssetsFromEntry/initial.js`);
+        expect(assets.format).toBe('json');
+        expect(assets.styles).toHaveLength(1);
+        expect(assets.scripts).toHaveLength(1);
+        expect(assets.styles[0].href).toBe(`http://localhost:10810/resolveAssetsFromEntry/initial.css`);
+        expect(assets.scripts[0].isESM).toBe(true);
+        expect(assets).toMatchObject({ jsExportType: 'esm' });
+        expect(assets.scripts[0].src).toBe(`http://localhost:10810/resolveAssetsFromEntry/initial.js`);
     });
 
     it('resolved a JSON entry by extension=.json with module=global', async () => {
-        const { isJSON, scripts, styles, jsExportType } = await resolveAssetsFromEntry({
+        const assets = await resolveAssetsFromEntry({
             url: '//localhost:10810/resolveAssetsFromEntry/entry-global.json',
         });
-        expect(isJSON).toBe(true);
-        expect(styles).toHaveLength(1);
-        expect(scripts).toHaveLength(1);
-        expect(styles[0].href).toBe(`http://localhost:10810/resolveAssetsFromEntry/initial.css`);
-        expect(scripts[0].isESM).toBe(false);
-        expect(jsExportType).toBe('global');
-        expect(scripts[0].src).toBe(`http://localhost:10810/resolveAssetsFromEntry/initial.js`);
+        expect(assets.format).toBe('json');
+        expect(assets.styles).toHaveLength(1);
+        expect(assets.scripts).toHaveLength(1);
+        expect(assets.styles[0].href).toBe(`http://localhost:10810/resolveAssetsFromEntry/initial.css`);
+        expect(assets.scripts[0].isESM).toBe(false);
+        expect(assets).toMatchObject({ jsExportType: 'global' });
+        expect(assets.scripts[0].src).toBe(`http://localhost:10810/resolveAssetsFromEntry/initial.js`);
     });
 
     it('resolved a JSON entry by content-type=application/json', async () => {
@@ -124,16 +124,16 @@ describe('resolveAssetsFromEntry by ways', () => {
 
         const urlObj = new URL(entryUrl, location.href);
 
-        const { isJSON, scripts, styles } = await resolveAssetsFromEntry({
+        const assets = await resolveAssetsFromEntry({
             url: entryUrl,
         });
-        expect(isJSON).toBe(true);
-        expect(styles).toHaveLength(1);
-        expect(scripts).toHaveLength(1);
+        expect(assets.format).toBe('json');
+        expect(assets.styles).toHaveLength(1);
+        expect(assets.scripts).toHaveLength(1);
         // Relative to entry url, not host url
-        expect(styles[0].href).toBe(`${urlObj.origin}/resolveAssetsFromEntry/initial.css`);
-        expect(scripts[0].isESM).toBe(true);
-        expect(scripts[0].src).toBe(`${urlObj.origin}/resolveAssetsFromEntry/initial.js`);
+        expect(assets.styles[0].href).toBe(`${urlObj.origin}/resolveAssetsFromEntry/initial.css`);
+        expect(assets.scripts[0].isESM).toBe(true);
+        expect(assets.scripts[0].src).toBe(`${urlObj.origin}/resolveAssetsFromEntry/initial.js`);
     });
 
     it('resolved a HTML entry by content-type=text/html', async () => {
@@ -155,15 +155,15 @@ describe('resolveAssetsFromEntry by ways', () => {
 
         const urlObj = new URL(entryUrl, location.href);
 
-        const { isHTML, scripts, styles } = await resolveAssetsFromEntry({
+        const assets = await resolveAssetsFromEntry({
             url: entryUrl,
         });
-        expect(isHTML).toBe(true);
-        expect(styles).toHaveLength(1);
-        expect(scripts).toHaveLength(1);
+        expect(assets.format).toBe('html');
+        expect(assets.styles).toHaveLength(1);
+        expect(assets.scripts).toHaveLength(1);
         // Relative to entry url, not host url
-        expect(styles[0].href).toBe(`${urlObj.origin}/resolveAssetsFromEntry/a.css`);
-        expect(scripts[0].src).toBe(`${urlObj.origin}/resolveAssetsFromEntry/a.js`);
+        expect(assets.styles[0].href).toBe(`${urlObj.origin}/resolveAssetsFromEntry/a.css`);
+        expect(assets.scripts[0].src).toBe(`${urlObj.origin}/resolveAssetsFromEntry/a.js`);
     });
 
     it('resolved a HTML entry by content-type=application/xhtml+xml', async () => {
@@ -185,15 +185,15 @@ describe('resolveAssetsFromEntry by ways', () => {
 
         const urlObj = new URL(entryUrl, location.href);
 
-        const { isHTML, scripts, styles } = await resolveAssetsFromEntry({
+        const assets = await resolveAssetsFromEntry({
             url: entryUrl,
         });
-        expect(isHTML).toBe(true);
-        expect(styles).toHaveLength(1);
-        expect(scripts).toHaveLength(1);
+        expect(assets.format).toBe('html');
+        expect(assets.styles).toHaveLength(1);
+        expect(assets.scripts).toHaveLength(1);
         // Relative to entry url, not host url
-        expect(styles[0].href).toBe(`${urlObj.origin}/resolveAssetsFromEntry/a.css`);
-        expect(scripts[0].src).toBe(`${urlObj.origin}/resolveAssetsFromEntry/a.js`);
+        expect(assets.styles[0].href).toBe(`${urlObj.origin}/resolveAssetsFromEntry/a.css`);
+        expect(assets.scripts[0].src).toBe(`${urlObj.origin}/resolveAssetsFromEntry/a.js`);
     });
 
     it('resolved a HTML entry by extension=.(htm|[sx]?html)$', async () => {
@@ -202,56 +202,56 @@ describe('resolveAssetsFromEntry by ways', () => {
 
             const urlObj = new URL(entryUrl, location.href);
 
-            const { isHTML, scripts, styles } = await resolveAssetsFromEntry({
+            const assets = await resolveAssetsFromEntry({
                 url: entryUrl,
             });
-            expect(isHTML).toBe(true);
-            expect(styles).toHaveLength(1);
-            expect(scripts).toHaveLength(1);
+            expect(assets.format).toBe('html');
+            expect(assets.styles).toHaveLength(1);
+            expect(assets.scripts).toHaveLength(1);
             // Relative to entry url, not host url
-            expect(styles[0].href).toBe(`${urlObj.origin}/resolveAssetsFromEntry/a.css`);
-            expect(scripts[0].src).toBe(`${urlObj.origin}/resolveAssetsFromEntry/a.js`);
+            expect(assets.styles[0].href).toBe(`${urlObj.origin}/resolveAssetsFromEntry/a.css`);
+            expect(assets.scripts[0].src).toBe(`${urlObj.origin}/resolveAssetsFromEntry/a.js`);
         }
     });
 
     it('resolved a HTML entry by type=html', async () => {
         const entryUrl = `//localhost:10810/resolveAssetsFromEntry/entry.txt`;
 
-        const { isHTML } = await resolveAssetsFromEntry({
+        const assets = await resolveAssetsFromEntry({
             url: entryUrl,
             type: 'html',
         });
-        expect(isHTML).toBe(true);
+        expect(assets.format).toBe('html');
     });
 
     it('resolved a JSON entry by type=json', async () => {
         const entryUrl = `//localhost:10810/resolveAssetsFromEntry/entry.txt?content=${JSON.stringify({})}`;
 
-        const { isJSON } = await resolveAssetsFromEntry({
+        const assets = await resolveAssetsFromEntry({
             url: entryUrl,
             type: 'json',
         });
-        expect(isJSON).toBe(true);
+        expect(assets.format).toBe('json');
     });
 
     it('resolved a JS entry by type=js', async () => {
         const entryUrl = `//localhost:10810/resolveAssetsFromEntry/entry.txt`;
 
-        const { isJS } = await resolveAssetsFromEntry({
+        const { format } = await resolveAssetsFromEntry({
             url: entryUrl,
             type: 'js',
         });
-        expect(isJS).toBe(true);
+        expect(format).toBe('js');
     });
 
     it('resolved a ESM entry by type=mjs', async () => {
         const entryUrl = `//localhost:10810/resolveAssetsFromEntry/entry.txt`;
 
-        const { isJS } = await resolveAssetsFromEntry({
+        const { format } = await resolveAssetsFromEntry({
             url: entryUrl,
             type: 'mjs',
         });
-        expect(isJS).toBe(true);
+        expect(format).toBe('js');
     });
 });
 describe('Detect ESM', () => {
@@ -373,13 +373,16 @@ describe('HTML Parser', () => {
 </html>`
         )}`;
 
-        const { title, bodyHTML, headHTML } = await resolveAssetsFromEntry({
+        const assets = await resolveAssetsFromEntry({
             url: entryUrl,
         });
 
-        expect(title).toBe('FOO');
-        expect(headHTML?.trim()).toBe('<link rel="stylesheet" href="a.css"><title>FOO</title>');
-        expect(bodyHTML?.trim()).toBe('<!----><center></center><hr>FOO');
+        expect(assets).toMatchObject({ title: 'FOO' });
+        if ('html' !== assets.format) {
+            throw Error('expected an HTML entry');
+        }
+        expect(assets.headHTML.trim()).toBe('<link rel="stylesheet" href="a.css"><title>FOO</title>');
+        expect(assets.bodyHTML.trim()).toBe('<!----><center></center><hr>FOO');
     });
 
     it('parse async/defer/type/entry/crossorigin/nomodule', async () => {
