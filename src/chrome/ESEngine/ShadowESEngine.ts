@@ -6,7 +6,7 @@ export class ShadowESEngine extends BaseESEngine {
         super(...args);
     }
 
-    protected get debugName(): string {
+    protected override get debugName(): string {
         return 'chrome:ShadowESEngine';
     }
 
@@ -14,10 +14,5 @@ export class ShadowESEngine extends BaseESEngine {
     protected override execESMScript<T = any>(script: ScriptNode): Promise<T> {
         console.warn(`ESM cannot be evaluated in sandbox temporarily.`);
         return super.execESMScript(script);
-    }
-
-    public override onDestroy(): void {
-        // Attention: NEVER delete ENV_KEY/CTX_KEY from global.
-        super.onDestroy();
     }
 }
