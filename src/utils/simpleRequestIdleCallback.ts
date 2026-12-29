@@ -12,6 +12,13 @@ function ricd(...args: Parameters<typeof window.requestIdleCallback>): ReturnTyp
     );
 }
 
-function cricd(...args: Parameters<typeof window.cancelIdleCallback>): ReturnType<typeof window.cancelIdleCallback> {
-    return window.cancelIdleCallback(...args);
+/**
+ * The fallback cancel.
+ *
+ * `ricd` hands out a timeout id, so cancelling it is clearing that timeout.
+ * It used to call `window.cancelIdleCallback` - the very API that is missing
+ * when this fallback is in use.
+ */
+function cricd(handle: number): void {
+    window.clearTimeout(handle);
 }
