@@ -1,4 +1,4 @@
-import { createPseudoScriptElement } from '../../utils/PseudoElement';
+import { createPseudoScriptElement } from '../PseudoElement';
 import { AsyncSeriesBailHook } from '../../tapable/index';
 import { createDocumentRootElement } from './utils';
 import { NodeShadowImpl } from './NodeShadowImpl';

@@ -1,4 +1,4 @@
-import { createPseudoScriptElement, createPseudoLinkElement, HAPLOID_SCRIPT_TAG_NAME } from '../../utils/PseudoElement';
+import { createPseudoScriptElement, createPseudoLinkElement, HAPLOID_SCRIPT_TAG_NAME } from '../PseudoElement';
 import { mergeByDescriptor } from '../../utils/mergeByDescriptor';
 import type { DocumentShadow, DocumentOptions } from './interfaces';
 import { AsyncSeriesBailHook } from '../../tapable/index';
