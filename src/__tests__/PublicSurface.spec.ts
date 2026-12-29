@@ -2,7 +2,6 @@ import {
     AppDirective,
     AppError,
     AppState,
-    RerouteDescriptor,
     type AppAPI,
     type AppEntry,
     type IgnoreAsset,
@@ -24,7 +23,6 @@ describe('public surface', () => {
         expect(AppDirective.UNLOAD).toBe('unload');
         expect(AppState.MOUNTED).toBe('MOUNTED');
         expect(new AppError('boom')).toBeInstanceOf(Error);
-        expect(typeof RerouteDescriptor).toBe('function');
     });
 
     it('exports the types the public interface refers to', () => {
@@ -36,7 +34,7 @@ describe('public surface', () => {
         };
 
         const consumer: RerouteConsumer = {
-            accept: async (): Promise<unknown> => undefined,
+            accept: async (): Promise<void> => undefined,
         };
 
         const api: Pick<AppAPI<Record<never, never>, Record<never, never>>, 'state'> = {

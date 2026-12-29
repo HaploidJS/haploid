@@ -1,5 +1,5 @@
 import { navigateToUrl } from '../../index';
-import { getUniversalRouter, RouterNavigation, RerouteConsumer, RerouteDescriptor } from '../../Router';
+import { getUniversalRouter, RouterNavigation, RerouteConsumer } from '../../Router';
 import { delay } from '../../../spec/test-utils';
 
 describe(`happy-consume`, () => {
@@ -16,10 +16,10 @@ describe(`happy-consume`, () => {
         let navigation: RouterNavigation | undefined = undefined;
 
         const resumer: RerouteConsumer = {
-            async accept(descriptor: RerouteDescriptor): Promise<void> {
-                navigation = descriptor.navigation;
+            async accept(nav: RouterNavigation, context): Promise<void> {
+                navigation = nav;
 
-                descriptor.cancelOneVoteVeto.veto();
+                context.vote({ veto: true });
             },
         };
 
@@ -43,11 +43,11 @@ describe(`happy-consume`, () => {
         const navigations: RouterNavigation[] = [];
 
         const resumer: RerouteConsumer = {
-            async accept(descriptor: RerouteDescriptor): Promise<void> {
-                navigations.push(descriptor.navigation);
+            async accept(nav: RouterNavigation, context): Promise<void> {
+                navigations.push(nav);
 
                 return delay(10).then(() => {
-                    descriptor.cancelOneVoteVeto.veto();
+                    context.vote({ veto: true });
                 });
             },
         };
@@ -76,11 +76,11 @@ describe(`happy-consume`, () => {
         let t = 0;
 
         const resumer: RerouteConsumer = {
-            async accept(descriptor: RerouteDescriptor): Promise<void> {
-                navigations.push(descriptor.navigation);
+            async accept(nav: RouterNavigation, context): Promise<void> {
+                navigations.push(nav);
 
                 return delay((2 - t++) * 10).then(() => {
-                    descriptor.cancelOneVoteVeto.veto();
+                    context.vote({ veto: true });
                 });
             },
         };
@@ -132,9 +132,9 @@ describe(`happy-consume`, () => {
         window.addEventListener('hashchange', hashchange);
 
         const resumer: RerouteConsumer = {
-            async accept(descriptor: RerouteDescriptor): Promise<void> {
-                descriptor.cancelOneVoteVeto.pass();
-                descriptor.domReadyCounter.count();
+            async accept(nav: RouterNavigation, context): Promise<void> {
+                context.vote({});
+                context.domReady();
             },
         };
 
@@ -158,23 +158,23 @@ describe(`happy-consume`, () => {
         window.addEventListener('popstate', popstate);
 
         const resumer: RerouteConsumer = {
-            async accept(descriptor: RerouteDescriptor): Promise<void> {
-                if (descriptor.navigation.newUrl.endsWith('/foo')) {
-                    descriptor.cancelOneVoteVeto.veto();
+            async accept(nav: RouterNavigation, context): Promise<void> {
+                if (nav.newUrl.endsWith('/foo')) {
+                    context.vote({ veto: true });
                     return;
                 }
 
-                if (descriptor.navigation.newUrl.endsWith('/bar')) {
+                if (nav.newUrl.endsWith('/bar')) {
                     return;
                 }
 
-                if (descriptor.navigation.newUrl.endsWith('/baz')) {
-                    descriptor.cancelOneVoteVeto.pass();
+                if (nav.newUrl.endsWith('/baz')) {
+                    context.vote({});
                     return;
                 }
 
-                descriptor.cancelOneVoteVeto.pass();
-                descriptor.domReadyCounter.count();
+                context.vote({});
+                context.domReady();
             },
         };
 
