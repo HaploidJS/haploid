@@ -470,3 +470,49 @@ describe('EventNodeProxy', () => {
         });
     });
 });
+
+describe('EventNodeProxy · the on* rule', () => {
+    class TestImpl extends EventNodeProxy<EventTarget> {
+        constructor(raw: EventTarget, shadow: Record<PropertyKey, unknown>) {
+            super('text', raw, shadow);
+        }
+
+        protected get debugName(): string {
+            return 'test:node-proxy';
+        }
+    }
+
+    it('assigning onclick listens on the node', () => {
+        const proxy = new TestImpl(document.createElement('i'), {});
+        const listener = jest.fn();
+
+        Reflect.set(proxy.node, 'onclick', listener);
+        proxy.node.dispatchEvent(new CustomEvent('click'));
+
+        expect(listener).toHaveBeenCalledTimes(1);
+    });
+
+    it('replacing onclick drops the previous listener', () => {
+        const proxy = new TestImpl(document.createElement('i'), {});
+        const first = jest.fn();
+        const second = jest.fn();
+
+        Reflect.set(proxy.node, 'onclick', first);
+        Reflect.set(proxy.node, 'onclick', second);
+        proxy.node.dispatchEvent(new CustomEvent('click'));
+
+        expect(first).not.toHaveBeenCalled();
+        expect(second).toHaveBeenCalledTimes(1);
+    });
+
+    it('deleting onclick removes the listener', () => {
+        const proxy = new TestImpl(document.createElement('i'), {});
+        const listener = jest.fn();
+
+        Reflect.set(proxy.node, 'onclick', listener);
+        Reflect.deleteProperty(proxy.node, 'onclick');
+        proxy.node.dispatchEvent(new CustomEvent('click'));
+
+        expect(listener).not.toHaveBeenCalled();
+    });
+});

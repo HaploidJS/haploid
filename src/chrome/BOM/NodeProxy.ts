@@ -120,8 +120,8 @@ export abstract class NodeProxy<T extends object> extends NodeShadowImpl<T> {
         const prepareProperty = this.prepareProperty.bind(this);
         const copyRawPropertySafely = this.copyRawPropertySafely.bind(this);
         const getEscapeKeys = (): PropertyKey[] => this.#escapeKeys;
-        const beforeDefineProperty = (target: T, p: PropertyKey): unknown => this.beforeDefineProperty(target, p);
-        const afterDefineProperty = (target: T, p: PropertyKey): unknown => this.afterDefineProperty(target, p);
+        const beforePropertyChange = (target: T, p: PropertyKey): unknown => this.beforePropertyChange(target, p);
+        const afterPropertyChange = (target: T, p: PropertyKey): unknown => this.afterPropertyChange(target, p);
         // Invariants:
         //
         // The result of [[DefineOwnProperty]] is a Boolean value.
@@ -143,11 +143,11 @@ export abstract class NodeProxy<T extends object> extends NodeShadowImpl<T> {
 
             prepareProperty(target, p);
 
-            beforeDefineProperty(target, p);
+            beforePropertyChange(target, p);
 
             const result = Reflect.defineProperty(target, p, attributes);
 
-            afterDefineProperty(target, p);
+            afterPropertyChange(target, p);
 
             if (result) {
                 Reflect.deleteProperty(getDeleteKeyMap(), p);
@@ -164,8 +164,8 @@ export abstract class NodeProxy<T extends object> extends NodeShadowImpl<T> {
         const prepareProperty = this.prepareProperty.bind(this);
         const copyRawPropertySafely = this.copyRawPropertySafely.bind(this);
         const getEscapeKeys = (): PropertyKey[] => this.#escapeKeys;
-        const beforeDeleteProperty = (target: T, p: PropertyKey): unknown => this.beforeDeleteProperty(target, p);
-        const afterDeleteProperty = (target: T, p: PropertyKey): unknown => this.afterDeleteProperty(target, p);
+        const beforePropertyChange = (target: T, p: PropertyKey): unknown => this.beforePropertyChange(target, p);
+        const afterPropertyChange = (target: T, p: PropertyKey): unknown => this.afterPropertyChange(target, p);
 
         // Invariants:
         //
@@ -185,11 +185,11 @@ export abstract class NodeProxy<T extends object> extends NodeShadowImpl<T> {
 
             prepareProperty(target, p);
 
-            beforeDeleteProperty(target, p);
+            beforePropertyChange(target, p);
 
             const result = Reflect.deleteProperty(target, p);
 
-            afterDeleteProperty(target, p);
+            afterPropertyChange(target, p);
 
             if (result) {
                 Reflect.set(getDeleteKeyMap(), p, true);
@@ -438,8 +438,8 @@ export abstract class NodeProxy<T extends object> extends NodeShadowImpl<T> {
         const prepareProperty = this.prepareProperty.bind(this);
         const copyRawPropertySafely = this.copyRawPropertySafely.bind(this);
         const getEscapeKeys = (): PropertyKey[] => this.#escapeKeys;
-        const beforeSet = (target: T, p: PropertyKey, value: unknown): unknown => this.beforeSet(target, p, value);
-        const afterSet = (target: T, p: PropertyKey, value: unknown): unknown => this.afterSet(target, p, value);
+        const beforePropertyChange = (target: T, p: PropertyKey): unknown => this.beforePropertyChange(target, p);
+        const afterPropertyChange = (target: T, p: PropertyKey): unknown => this.afterPropertyChange(target, p);
 
         // Invariants:
         //
@@ -461,12 +461,12 @@ export abstract class NodeProxy<T extends object> extends NodeShadowImpl<T> {
 
             prepareProperty(target, p);
 
-            beforeSet(target, p, value);
+            beforePropertyChange(target, p);
 
             // It's safe because target has no prototype
             const result = Reflect.set(target, p, value);
 
-            afterSet(target, p, value);
+            afterPropertyChange(target, p);
 
             if (result) {
                 Reflect.deleteProperty(getDeleteKeyMap(), p);
@@ -501,10 +501,19 @@ export abstract class NodeProxy<T extends object> extends NodeShadowImpl<T> {
     }
 
     // Hooks
-    protected abstract beforeDefineProperty(target: T, p: PropertyKey): void;
-    protected abstract afterDefineProperty(target: T, p: PropertyKey): void;
-    protected abstract beforeDeleteProperty(target: T, p: PropertyKey): void;
-    protected abstract afterDeleteProperty(target: T, p: PropertyKey): void;
-    protected abstract beforeSet(target: T, p: PropertyKey, value: unknown): void;
-    protected abstract afterSet(target: T, p: PropertyKey, value: unknown): void;
+    /**
+     * About to define, delete or set a property on the shadow.
+     *
+     * One pair of extension points for the three traps: a subclass that has
+     * nothing to keep in sync does not have to say so.
+     */
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    protected beforePropertyChange(_target: T, _p: PropertyKey): void {
+        //
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    protected afterPropertyChange(_target: T, _p: PropertyKey): void {
+        //
+    }
 }

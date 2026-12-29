@@ -59,12 +59,6 @@ export class LocalStorageNode extends NodeProxy<typeof localStorage> {
         };
     }
 
-    protected beforeDefineProperty(): void {}
-    protected afterDefineProperty(): void {}
-    protected beforeDeleteProperty(): void {}
-    protected afterDeleteProperty(): void {}
-    protected beforeSet(): void {}
-    protected afterSet(): void {}
     public onDestroy(): void {}
     public onLoad(): void {}
     public onLoading(): void {}
