@@ -94,6 +94,37 @@ describe('assets parity', () => {
         expect(entryAssets?.scripts).toHaveLength(1);
     });
 
+    it('lets the assetsMap option win over an entry', async () => {
+        // The order of the built-in plugins is a contract: the first plugin
+        // that answers a bail hook wins.
+        const app = new App<unknown, unknown>({
+            name: 'both',
+            entry: ENTRY_URL,
+            assetsMap: {
+                module: 'esm',
+                initial: {
+                    js: [INITIAL_JS],
+                    css: [INITIAL_CSS],
+                },
+            },
+        });
+
+        createLoadFromAssetsMapPlugin()({
+            app: app.api,
+            debug,
+        });
+        createLoadFromEntryPlugin()({
+            app: app.api,
+            debug,
+        });
+
+        const assets = await app.hooks.resolveAssets.promise();
+
+        // The assets map path does not resolve an entry, so it has no flags.
+        expect(assets).not.toHaveProperty('isJSON');
+        expect(assets?.scripts.map(script => script.src)).toStrictEqual([INITIAL_JS]);
+    });
+
     it('does not modify the entry of the caller', async () => {
         const entry = { url: '  http://localhost:10810/resolveAssetsFromEntry/entry-version2.json  ' };
 
