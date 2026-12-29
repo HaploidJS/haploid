@@ -168,7 +168,13 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
         return this.#apps.map(app => app.api);
     }
 
-    protected get appsOtherThanAPI(): App<AppAdditionalOptions, unknown>[] {
+    /**
+     * The registered apps, for subclasses to read.
+     *
+     * Read-only on purpose: mutating the collection behind the container's
+     * back would skip the `appregisteredchange` event (see #appsProxy).
+     */
+    protected get appsOtherThanAPI(): readonly App<AppAdditionalOptions, unknown>[] {
         return this.#apps;
     }
 
@@ -319,6 +325,8 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
                 if (this.#isAutoPreload) {
                     api.on('afterstart', () => {
                         this.#lru.touch(api.name);
+                        // The snapshot of the hot visits is stale now.
+                        this.#hotKeys = null;
                     });
                 }
                 return api;
