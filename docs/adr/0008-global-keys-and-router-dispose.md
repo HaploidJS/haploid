@@ -11,7 +11,7 @@ Router 为了统一接管导航，会改写 `history.pushState/replaceState` 与
 | 键                                                                                                                        | 归属                                       |
 | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
 | `__HAPLOID_ROUTER__` / `__HAPLOID_ATOMIC__` / `__HAPLOID_APP_LOAD_ATOMIC__`                                               | universal 单例（constant.ts）              |
-| `__HAPLOID_RESOURCE_MANAGER__` / `__HAPLOID_GLOBAL_EXPORT_RESOLVER__` / `__HAPLOID_DOWNLOADER__` / `__HAPLOID_DEV_TOOL__` | 同上                                       |
+| `__HAPLOID_GLOBAL_EXPORT_RESOLVER__` / `__HAPLOID_DOWNLOADER__` / `__HAPLOID_DEV_TOOL__` | 同上                                       |
 | `__HAPLOID_GLOBAL_MAP_*__`                                                                                                | 跨 bundle 的 Map 存储名（ensureGlobalMap） |
 | `__HAPLOID_MAP__*`                                                                                                        | Map 根节点键（动态避开占用）               |
 | `__POWERED_BY_HAPLOID__`                                                                                                  | 注入给子应用的 env 标记                    |
