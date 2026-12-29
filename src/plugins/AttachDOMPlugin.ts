@@ -40,7 +40,6 @@ export function createAttachDOMPlugin<AdditionalOptions, CustomProps>(
     rootDOM: Element | string
 ): AppPlugin<AdditionalOptions, CustomProps> {
     return ({ app, debug }) => {
-        let everMounted = false;
         const wrapperCommentPlaceholder: Comment = document.createComment(` placeholder of ${app.name} `);
 
         const resolveRootDOM = ((): (() => HTMLElement) => {
@@ -59,15 +58,11 @@ export function createAttachDOMPlugin<AdditionalOptions, CustomProps>(
             };
         })();
 
-        app.lifecycle.hooks.aftermount.tap(PLUGIN_NAME, () => {
-            everMounted = true;
-        });
-
         const keepAliveOption = parseKeepAlive(app.options.keepAlive);
 
         if (keepAliveOption) {
             app.lifecycle.hooks.mount.tapPromise(PLUGIN_NAME, () => {
-                if (everMounted) {
+                if (app.lifecycle.hasEverMounted) {
                     debug('Call resume instead of mount in keepAlive mode.');
                     return app.lifecycle.fns
                         .call('resume', app.lifecycle.customProps, { allowUndefined: true })
@@ -94,7 +89,7 @@ export function createAttachDOMPlugin<AdditionalOptions, CustomProps>(
                 return;
             }
 
-            if (keepAliveOption && everMounted && !keepAliveOption.detachDOM) {
+            if (keepAliveOption && app.lifecycle.hasEverMounted && !keepAliveOption.detachDOM) {
                 debug("Don't need to attach DOM if ever mounted in keepAlive mode, instead we show it.");
                 const { useHiddenAttribute, useHiddenClass } = keepAliveOption;
 
@@ -153,10 +148,6 @@ export function createAttachDOMPlugin<AdditionalOptions, CustomProps>(
 
             // Don't use parentElement/parentNode
             app.appElement.replaceWith(wrapperCommentPlaceholder);
-
-            if (!keepAliveOption) {
-                everMounted = false;
-            }
         });
 
         app.hooks.afterunload.tap(PLUGIN_NAME, () => {
