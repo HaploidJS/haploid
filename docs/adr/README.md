@@ -26,3 +26,4 @@
 | [0020](0020-web-component-events.md)               | web components 的事件镜像 | Accepted                    |
 | [0021](0021-app-state-admission.md)                | 状态准入与失败计划       | Accepted                     |
 | [0022](0022-hook-event-table.md)                   | hook 与 event 的显式桥接表 | Accepted                   |
+| [0023](0023-host-resources.md)                     | 宿主资源登记表           | Accepted                     |

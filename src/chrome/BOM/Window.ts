@@ -1,6 +1,7 @@
 import type { WindowOptions, DocumentOptions, WindowShadow, DocumentShadow } from './interfaces';
 import { HaploidBeforeUnloadEvent } from './Event';
 import { EventNodeProxy } from './EventNodeProxy';
+import { HostResources } from './HostResources';
 import { DocumentNode } from './Document';
 import { LocalStorageNode } from './LocalStorage';
 import { nativeWindow } from '../utils';
@@ -34,16 +35,13 @@ function patchLocalStorage(obj: Record<string, unknown>, windowOptions: WindowOp
     });
 }
 
-function patchTimeout(obj: Record<string, unknown>, windowOptions: WindowOptions, timeouts: number[]): void {
+function patchTimeout(obj: Record<string, unknown>, windowOptions: WindowOptions, resources: HostResources): void {
     const pushTimeout = (id: number): void => {
-        timeouts.push(id);
+        resources.track(id, clearTimeout);
     };
 
     const removeTimeout = (id: number): void => {
-        const idx = timeouts.findIndex(nid => nid === id);
-        if (idx >= 0) {
-            timeouts.splice(idx, 1);
-        }
+        resources.forget(id);
     };
 
     if (windowOptions.patches?.setTimeout) {
@@ -76,16 +74,13 @@ function patchTimeout(obj: Record<string, unknown>, windowOptions: WindowOptions
     }
 }
 
-function patchInterval(obj: Record<string, unknown>, windowOptions: WindowOptions, timeouts: number[]): void {
+function patchInterval(obj: Record<string, unknown>, windowOptions: WindowOptions, resources: HostResources): void {
     const pushTimeout = (id: number): void => {
-        timeouts.push(id);
+        resources.track(id, clearInterval);
     };
 
     const removeTimeout = (id: number): void => {
-        const idx = timeouts.findIndex(nid => nid === id);
-        if (idx >= 0) {
-            timeouts.splice(idx, 1);
-        }
+        resources.forget(id);
     };
 
     if (windowOptions.patches?.setInterval) {
@@ -118,16 +113,17 @@ function patchInterval(obj: Record<string, unknown>, windowOptions: WindowOption
     }
 }
 
-function patchAnimationFrame(obj: Record<string, unknown>, windowOptions: WindowOptions, timeouts: number[]): void {
+function patchAnimationFrame(
+    obj: Record<string, unknown>,
+    windowOptions: WindowOptions,
+    resources: HostResources
+): void {
     const pushTimeout = (id: number): void => {
-        timeouts.push(id);
+        resources.track(id, cancelAnimationFrame);
     };
 
     const removeTimeout = (id: number): void => {
-        const idx = timeouts.findIndex(nid => nid === id);
-        if (idx >= 0) {
-            timeouts.splice(idx, 1);
-        }
+        resources.forget(id);
     };
 
     if ('function' === typeof requestAnimationFrame && windowOptions.patches?.requestAnimationFrame) {
@@ -160,16 +156,13 @@ function patchAnimationFrame(obj: Record<string, unknown>, windowOptions: Window
     }
 }
 
-function patchIdleCallback(obj: Record<string, unknown>, windowOptions: WindowOptions, timeouts: number[]): void {
+function patchIdleCallback(obj: Record<string, unknown>, windowOptions: WindowOptions, resources: HostResources): void {
     const pushTimeout = (id: number): void => {
-        timeouts.push(id);
+        resources.track(id, cancelIdleCallback);
     };
 
     const removeTimeout = (id: number): void => {
-        const idx = timeouts.findIndex(nid => nid === id);
-        if (idx >= 0) {
-            timeouts.splice(idx, 1);
-        }
+        resources.forget(id);
     };
 
     if ('function' === typeof requestIdleCallback && windowOptions.patches?.requestIdleCallback) {
@@ -202,18 +195,17 @@ function patchIdleCallback(obj: Record<string, unknown>, windowOptions: WindowOp
     }
 }
 
-function patchXHR(obj: Record<string, unknown>, windowOptions: WindowOptions, xhrs: XMLHttpRequest[]): void {
+function patchXHR(obj: Record<string, unknown>, windowOptions: WindowOptions, resources: HostResources): void {
     if (!windowOptions.patches?.XMLHttpRequest) return;
 
     const pushXHR = (xhr: XMLHttpRequest): void => {
-        xhrs.push(xhr);
+        resources.track(xhr, held => {
+            held.abort();
+        });
     };
 
     const removeXHR = (xhr: XMLHttpRequest): void => {
-        const idx = xhrs.findIndex(nid => nid === xhr);
-        if (idx >= 0) {
-            xhrs.splice(idx, 1);
-        }
+        resources.forget(xhr);
     };
 
     class XMLHttpRequestProxy {
@@ -241,12 +233,14 @@ function patchXHR(obj: Record<string, unknown>, windowOptions: WindowOptions, xh
 function patchMutationObserver(
     obj: Record<string, unknown>,
     windowOptions: WindowOptions,
-    mos: MutationObserver[]
+    resources: HostResources
 ): void {
     if (!windowOptions.patches?.MutationObserver) return;
 
     const pushMutationObserver = (mo: MutationObserver): void => {
-        mos.push(mo);
+        resources.track(mo, held => {
+            held.disconnect();
+        });
     };
 
     class MutationObserverProxy {
@@ -267,22 +261,17 @@ function patchMutationObserver(
     });
 }
 
-function patchFetch(
-    obj: Record<string, unknown>,
-    windowOptions: WindowOptions,
-    abortControllers: AbortController[]
-): void {
+function patchFetch(obj: Record<string, unknown>, windowOptions: WindowOptions, resources: HostResources): void {
     if ('function' !== typeof AbortController || !windowOptions.patches?.fetch) return;
 
     const pushAbortController = (ac: AbortController): void => {
-        abortControllers.push(ac);
+        resources.track(ac, held => {
+            held.abort();
+        });
     };
 
     const removeAbortController = (ac: AbortController): void => {
-        const idx = abortControllers.findIndex(nid => nid === ac);
-        if (idx >= 0) {
-            abortControllers.splice(idx, 1);
-        }
+        resources.forget(ac);
     };
 
     function fetchProxy(input: RequestInfo | URL, init?: RequestInit): ReturnType<typeof fetch> {
@@ -329,13 +318,7 @@ export class WindowNode extends EventNodeProxy<Window & typeof globalThis> imple
 
     readonly #options: WindowOptions;
 
-    readonly #timeouts: number[];
-    readonly #intervals: number[];
-    readonly #frames: number[];
-    readonly #idles: number[];
-    readonly #xhrs: XMLHttpRequest[];
-    readonly #mos: MutationObserver[];
-    readonly #abortControllers: AbortController[];
+    readonly #resources: HostResources;
 
     constructor(
         name: string,
@@ -343,26 +326,15 @@ export class WindowNode extends EventNodeProxy<Window & typeof globalThis> imple
         documentOptions: DocumentOptions = {},
         windowOptions: WindowOptions = {}
     ) {
-        const timeouts: number[] = [];
-        patchTimeout(shadow, windowOptions, timeouts);
-
-        const intervals: number[] = [];
-        patchInterval(shadow, windowOptions, intervals);
-
-        const frames: number[] = [];
-        patchAnimationFrame(shadow, windowOptions, frames);
-
-        const idles: number[] = [];
-        patchIdleCallback(shadow, windowOptions, idles);
-
-        const xhrs: XMLHttpRequest[] = [];
-        patchXHR(shadow, windowOptions, xhrs);
-
-        const mos: MutationObserver[] = [];
-        patchMutationObserver(shadow, windowOptions, mos);
-
-        const abortControllers: AbortController[] = [];
-        patchFetch(shadow, windowOptions, abortControllers);
+        // One registry of everything this app holds on the host window.
+        const resources = new HostResources();
+        patchTimeout(shadow, windowOptions, resources);
+        patchInterval(shadow, windowOptions, resources);
+        patchAnimationFrame(shadow, windowOptions, resources);
+        patchIdleCallback(shadow, windowOptions, resources);
+        patchXHR(shadow, windowOptions, resources);
+        patchMutationObserver(shadow, windowOptions, resources);
+        patchFetch(shadow, windowOptions, resources);
 
         patchLocalStorage(shadow, windowOptions, name);
 
@@ -373,13 +345,7 @@ export class WindowNode extends EventNodeProxy<Window & typeof globalThis> imple
 
         this.#options = windowOptions;
 
-        this.#timeouts = timeouts;
-        this.#intervals = intervals;
-        this.#frames = frames;
-        this.#idles = idles;
-        this.#xhrs = xhrs;
-        this.#mos = mos;
-        this.#abortControllers = abortControllers;
+        this.#resources = resources;
 
         this.#doc = new DocumentNode(name, this.node, documentOptions);
         this.#doc.parentNode = this;
@@ -493,44 +459,8 @@ export class WindowNode extends EventNodeProxy<Window & typeof globalThis> imple
             this.dispatchScopedEvent(new HaploidBeforeUnloadEvent());
         }
 
-        this.#timeouts.forEach(id => clearTimeout(id));
-        this.#timeouts.splice(0, this.#timeouts.length);
-
-        this.#intervals.forEach(id => clearInterval(id));
-        this.#intervals.splice(0, this.#intervals.length);
-
-        this.#frames.forEach(id => cancelAnimationFrame(id));
-        this.#frames.splice(0, this.#frames.length);
-
-        this.#idles.forEach(id => cancelIdleCallback(id));
-        this.#idles.splice(0, this.#idles.length);
-
-        this.#xhrs.forEach(xhr => {
-            try {
-                xhr.abort();
-            } catch {
-                // ignore
-            }
-        });
-        this.#xhrs.splice(0, this.#xhrs.length);
-
-        this.#mos.forEach(mo => {
-            try {
-                mo.disconnect();
-            } catch {
-                // ignore
-            }
-        });
-        this.#mos.splice(0, this.#mos.length);
-
-        this.#abortControllers.forEach(ac => {
-            try {
-                ac.abort();
-            } catch {
-                // ignore
-            }
-        });
-        this.#abortControllers.splice(0, this.#abortControllers.length);
+        // Release everything this app held on the host window.
+        this.#resources.releaseAll();
 
         super.onDestroy();
     }
