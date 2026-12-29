@@ -27,3 +27,4 @@
 | [0021](0021-app-state-admission.md)                | 状态准入与失败计划       | Accepted                     |
 | [0022](0022-hook-event-table.md)                   | hook 与 event 的显式桥接表 | Accepted                   |
 | [0023](0023-host-resources.md)                     | 宿主资源登记表           | Accepted                     |
+| [0024](0024-reflected-properties.md)               | 伪元素的反射属性表       | Accepted                     |
