@@ -221,61 +221,36 @@ export abstract class EventNodeProxy<T extends EventTarget> extends NodeProxy<T>
         return getRet();
     }
 
-    protected override beforeDefineProperty(target: T, p: PropertyKey): void {
-        // Remove previous event listener
-        if ('string' === typeof p && p.startsWith('on')) {
-            const eventKeyWithoutOn = p.slice(2);
-
-            const func = Reflect.get(target, p) as EventListenerOrEventListenerObject | null;
-
-            this.node.removeEventListener(eventKeyWithoutOn, func);
-        }
+    protected override beforePropertyChange(target: T, p: PropertyKey): void {
+        // Drop the listener the property used to hold.
+        this.#syncListener(target, p, false);
     }
 
-    protected override afterDefineProperty(target: T, p: PropertyKey): void {
-        // Add new event listener
-        if ('string' === typeof p && p.startsWith('on')) {
-            const eventKeyWithoutOn = p.slice(2);
-
-            const func = Reflect.get(target, p) as EventListenerOrEventListenerObject | null;
-
-            if (func) this.node.addEventListener(eventKeyWithoutOn, func);
-        }
+    protected override afterPropertyChange(target: T, p: PropertyKey): void {
+        // Install the listener the property holds now.
+        this.#syncListener(target, p, true);
     }
 
-    protected override beforeDeleteProperty(target: T, p: PropertyKey): void {
-        // Remove previous event listener
-        if ('string' === typeof p && p.startsWith('on')) {
-            const eventKeyWithoutOn = p.slice(2);
-
-            this.node.removeEventListener(
-                eventKeyWithoutOn,
-                Reflect.get(target, p) as EventListenerOrEventListenerObject
-            );
+    /**
+     * An `on*` property is a listener on the node: `onclick = fn` means
+     * "listen to click on the node". One rule for define, delete and set.
+     */
+    #syncListener(target: T, p: PropertyKey, add: boolean): void {
+        if ('string' !== typeof p || !p.startsWith('on')) {
+            return;
         }
-    }
 
-    protected override afterDeleteProperty(/*target: T, p: PropertyKey*/): void {}
+        const eventKeyWithoutOn = p.slice(2);
+        const func = Reflect.get(target, p) as EventListenerOrEventListenerObject | null;
 
-    protected override beforeSet(target: T, p: PropertyKey): void {
-        // Remove previous event listener
-        if ('string' === typeof p && p.startsWith('on')) {
-            const eventKeyWithoutOn = p.slice(2);
-            const func = Reflect.get(target, p) as EventListenerOrEventListenerObject | null;
-
-            this.node.removeEventListener(eventKeyWithoutOn, func);
+        if (add) {
+            if (func) {
+                this.node.addEventListener(eventKeyWithoutOn, func);
+            }
+            return;
         }
-    }
 
-    protected override afterSet(target: T, p: PropertyKey): void {
-        // Add new event listener
-        if ('string' === typeof p && p.startsWith('on')) {
-            const eventKeyWithoutOn = p.slice(2);
-
-            const func = Reflect.get(target, p) as EventListenerOrEventListenerObject | null;
-
-            if (func) this.node.addEventListener(eventKeyWithoutOn, func);
-        }
+        this.node.removeEventListener(eventKeyWithoutOn, func);
     }
 
     public override onLoad(): void {
