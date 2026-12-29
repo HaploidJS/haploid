@@ -30,8 +30,6 @@ class Router extends EventBus<RouterEvent> implements ProtectedEventEmitter<Rout
 
     public readonly originalReplaceState = originalHistory.replaceState;
     public readonly originalPushState = originalHistory.pushState;
-    public readonly originalAddEventListener: typeof window.addEventListener;
-    public readonly originalRemoveEventListener: typeof window.removeEventListener;
 
     readonly #rerouteConsumers: RerouteConsumer[] = [];
 
@@ -78,11 +76,6 @@ class Router extends EventBus<RouterEvent> implements ProtectedEventEmitter<Rout
                 this.reroute(navigation);
             },
         });
-
-        // The listener APIs are captured by the dispatcher, which is the only
-        // one that patches them.
-        this.originalAddEventListener = this.#delayedEvents.originalAdd;
-        this.originalRemoveEventListener = this.#delayedEvents.originalRemove;
 
         this.install();
     }

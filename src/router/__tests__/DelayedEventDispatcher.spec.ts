@@ -27,7 +27,7 @@ describe('DelayedEventDispatcher', () => {
         window.removeEventListener('popstate', listener);
     });
 
-    it('discards cancelled events instead of firing them', () => {
+    it('discards events instead of firing them', () => {
         const dispatcher = new DelayedEventDispatcher();
         dispatcher.install();
 
@@ -39,7 +39,6 @@ describe('DelayedEventDispatcher', () => {
 
         dispatcher.enqueue(cancelled);
         dispatcher.enqueue(kept);
-        dispatcher.cancel(cancelled);
         dispatcher.discard(cancelled);
         dispatcher.approve(kept);
         dispatcher.flushUntil(kept);
