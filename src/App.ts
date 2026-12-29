@@ -1,5 +1,3 @@
-import EventEmitter from 'eventemitter3';
-
 import { SyncBailHook, AsyncSeriesHook, AsyncSeriesBailHook, AsyncSeriesWaterfallHook } from './tapable/index';
 import type { AppOptions, LifecycleFns, AppTimeouts, ChromeOptions, OptionsFromResolving } from './Def';
 import { AppError } from './AppError';
@@ -12,10 +10,10 @@ import { Chrome } from './chrome/Chrome';
 import { Atomic } from './Atomic';
 
 import { ProtectedEventEmitter } from './utils/ProtectedEventEmitter';
+import { EventBus, bridgeHooksToEvents } from './utils/EventBus';
 import { promiseIgnoreCatch } from './utils/promiseIgnoreCatch';
 import { normalizeTransformable } from './utils/Transformable';
 import { reasonableTime } from './utils/reasonableTime';
-import { Debugger } from './utils/Debugger';
 
 function toDirectiveName(directive: AppDirective): DirectiveName {
     // AppDirective values are exactly these strings; a cast keeps this module free of a cycle.
@@ -157,7 +155,7 @@ export interface AppAPI<AdditionalOptions, CustomProps> {
 }
 
 export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<never, never>>
-    extends Debugger
+    extends EventBus<AppEvent>
     implements ProtectedEventEmitter<AppEvent>
 {
     #internalState: AppState = AppState.NOT_LOADED;
@@ -167,7 +165,6 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
     #updatingPromise: Promise<void> | null = null;
     #unloadingPromise: Promise<void> | null = null;
 
-    readonly #eventBus = new EventEmitter<keyof AppEvent>();
 
     readonly #lifecycle: Lifecycle<CustomProps>;
 
@@ -238,12 +235,13 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
 
         this.#lifecycle = new Lifecycle<CustomProps>({ ...options });
 
-        for (const key of Object.keys(this.hooks) as Array<Extract<keyof AppHooks, keyof AppEvent>>) {
-            if (/(^before|^after|error$)/.test(key))
-                this.hooks[key].tap(`${this}`, arg => {
-                    this.#emit<typeof key>(key, arg as AppEvent[typeof key]);
-                });
-        }
+        bridgeHooksToEvents<AppEvent>(
+            this.hooks,
+            (event, payload): void => {
+                this.emit(event, payload);
+            },
+            String(this)
+        );
     }
 
     /**
@@ -359,25 +357,6 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
 
     protected override get debugName(): string {
         return `app:${this.name}`;
-    }
-
-    public on<T extends keyof AppEvent>(event: T, listener: (event: AppEvent[T]) => unknown, context?: unknown): this {
-        this.#eventBus.on(event, listener, context);
-        return this;
-    }
-
-    public once<T extends keyof AppEvent>(
-        event: T,
-        listener: (event: AppEvent[T]) => unknown,
-        context?: unknown
-    ): this {
-        this.#eventBus.once(event, listener, context);
-        return this;
-    }
-
-    public off<T extends keyof AppEvent>(event: T, listener: (event: AppEvent[T]) => unknown, context?: unknown): this {
-        this.#eventBus.off(event, listener, context);
-        return this;
     }
 
     public override toString(): string {
@@ -1081,7 +1060,7 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
                 // Don't need to wait, since it has no effect.
                 this.#lifecycle.clear();
                 this.#chrome?.close();
-                this.#eventBus.removeAllListeners();
+                this.removeAllEventListeners();
                 return promiseIgnoreCatch(this.hooks.afterunload.promise());
             })
             .finally(() => {
@@ -1094,23 +1073,13 @@ export class App<AdditionalOptions = Record<never, never>, CustomProps = Record<
         return this.#unloadingPromise;
     }
 
-    #emit<T extends keyof AppEvent>(event: T, payload: AppEvent[T]): void {
-        this.debug('Emit %s with %O.', event, payload);
-        // Should not break down.
-        try {
-            this.#eventBus.emit(event, payload);
-        } catch {
-            //
-        }
-    }
-
     set #state(nextState: AppState) {
         const prevState = this.#internalState;
 
         this.#internalState = nextState;
 
         if (prevState !== nextState) {
-            this.#emit('statechange', {
+            this.emit('statechange', {
                 prevState,
                 nextState,
             });

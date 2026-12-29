@@ -1,5 +1,3 @@
-import EventEmitter from 'eventemitter3';
-
 import { __HAPLOID_ROUTER__, HAPLOID_ROUTER_VERSION, UNDER_TEST } from './constant';
 
 import { ProtectedEventEmitter } from './utils/ProtectedEventEmitter';
@@ -8,7 +6,7 @@ import { OneVoteVeto } from './utils/OneVoteVeto';
 import { Counter } from './utils/Counter';
 import { DeadLoopDetector } from './utils/DeadLoopDetector';
 import { navigateToUrl } from './utils/navigateToUrl';
-import { Debugger } from './utils/Debugger';
+import { EventBus } from './utils/EventBus';
 
 import { DelayedEventDispatcher } from './router/DelayedEventDispatcher';
 import { HistoryInterceptor } from './router/HistoryInterceptor';
@@ -35,7 +33,7 @@ export interface RouterEvent {
  * history patching (HistoryInterceptor), cancellable history (NavigationHistory)
  * and deferred event dispatch (DelayedEventDispatcher).
  */
-class Router extends Debugger implements ProtectedEventEmitter<RouterEvent> {
+class Router extends EventBus<RouterEvent> implements ProtectedEventEmitter<RouterEvent> {
     static #instance: Router;
 
     public readonly originalReplaceState = originalReplaceState;
@@ -43,7 +41,6 @@ class Router extends Debugger implements ProtectedEventEmitter<RouterEvent> {
     public readonly originalAddEventListener = originalAddEventListener;
     public readonly originalRemoveEventListener = originalRemoveEventListener;
 
-    readonly #eventBus = new EventEmitter<keyof RouterEvent>();
 
     readonly #rerouteConsumers: RerouteConsumer[] = [];
 
@@ -73,7 +70,7 @@ class Router extends Debugger implements ProtectedEventEmitter<RouterEvent> {
         this.#interceptor = new HistoryInterceptor({
             getCurrentEntry: (): RouterNavigation => this.#history.current(),
             smellsLikeDead: (url: string): boolean => this.#deadLoopDetector.smellsLikeDead(url),
-            onDeadLoop: (): void => this.#emit('deadloopdetect', undefined),
+            onDeadLoop: (): void => this.emit('deadloopdetect', undefined),
             onNavigation: (navigation: RouterNavigation): void => {
                 // A new navigation is pushed, but it may be cancelled later.
                 this.#history.record(navigation);
@@ -111,34 +108,7 @@ class Router extends Debugger implements ProtectedEventEmitter<RouterEvent> {
         this.#delayedEvents.restore();
         this.#interceptor.restore();
         this.#rerouteConsumers.splice(0, this.#rerouteConsumers.length);
-        this.#eventBus.removeAllListeners();
-    }
-
-    public on<T extends keyof RouterEvent>(
-        event: T,
-        listener: (event: RouterEvent[T]) => unknown,
-        context?: unknown
-    ): this {
-        this.#eventBus.on(event, listener, context);
-        return this;
-    }
-
-    public once<T extends keyof RouterEvent>(
-        event: T,
-        listener: (event: RouterEvent[T]) => unknown,
-        context?: unknown
-    ): this {
-        this.#eventBus.once(event, listener, context);
-        return this;
-    }
-
-    public off<T extends keyof RouterEvent>(
-        event: T,
-        listener: (event: RouterEvent[T]) => unknown,
-        context?: unknown
-    ): this {
-        this.#eventBus.off(event, listener, context);
-        return this;
+        this.removeAllEventListeners();
     }
 
     public get [Symbol.toStringTag](): string {
@@ -326,16 +296,6 @@ class Router extends Debugger implements ProtectedEventEmitter<RouterEvent> {
 
     #confirmNavigation(navigation: RouterNavigation): void {
         this.#history.confirm(navigation);
-    }
-
-    #emit<T extends keyof RouterEvent>(event: T, payload: RouterEvent[T]): void {
-        this.debug('Emit %s with %O.', event, payload);
-        // Should not break down.
-        try {
-            this.#eventBus.emit(event, payload);
-        } catch {
-            //
-        }
     }
 }
 

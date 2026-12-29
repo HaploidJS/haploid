@@ -1,14 +1,12 @@
-import EventEmitter from 'eventemitter3';
-
 import { LifecycleFns, LifecycleFn, LifecycleOptions, FixedLifecycleProps } from './Def';
 import { AsyncSeriesBailHook, AsyncSeriesHook } from './tapable/index';
 import type { AppError } from './AppError';
 
 import { ProtectedEventEmitter } from './utils/ProtectedEventEmitter';
+import { EventBus, bridgeHooksToEvents } from './utils/EventBus';
 import { validateLifecycleFn } from './utils/validateLifecycleFn';
 import { promiseIgnoreCatch } from './utils/promiseIgnoreCatch';
 import { asyncSequence } from './utils/asyncSequence';
-import { Debugger } from './utils/Debugger';
 import { toArray } from './utils/toArray';
 
 /**
@@ -144,8 +142,7 @@ export interface LifecycleAPI<CustomProps> {
     ) => this;
 }
 
-export class Lifecycle<CustomProps> extends Debugger implements ProtectedEventEmitter<LifecycleEvent> {
-    readonly #eventBus = new EventEmitter<keyof LifecycleEvent>();
+export class Lifecycle<CustomProps> extends EventBus<LifecycleEvent> implements ProtectedEventEmitter<LifecycleEvent> {
     #fns: LifecycleFns<CustomProps> | null = null;
     readonly #options: LifecycleOptions<CustomProps>;
 
@@ -173,12 +170,13 @@ export class Lifecycle<CustomProps> extends Debugger implements ProtectedEventEm
             configurable: false,
         });
 
-        for (const key of Object.keys(this.hooks) as Array<keyof LifecycleEvent>) {
-            if (/(^before|^after|error$)/.test(key))
-                this.hooks[key].tap(`${this}`, arg => {
-                    this.#emit<typeof key>(key, arg as LifecycleEvent[typeof key]);
-                });
-        }
+        bridgeHooksToEvents<LifecycleEvent>(
+            this.hooks,
+            (event, payload): void => {
+                this.emit(event, payload);
+            },
+            String(this)
+        );
     }
 
     protected get debugName(): string {
@@ -249,44 +247,6 @@ export class Lifecycle<CustomProps> extends Debugger implements ProtectedEventEm
 
     public updateFixedProps(fixedProps: Omit<FixedLifecycleProps, 'name'>): void {
         Object.assign(this.#fixedProps, fixedProps);
-    }
-
-    #emit<T extends keyof LifecycleEvent>(event: T, payload: LifecycleEvent[T]): this {
-        this.debug('Emit %s with %O.', event, payload);
-        // Should not break down.
-        try {
-            this.#eventBus.emit(event, payload);
-        } catch {
-            //
-        }
-        return this;
-    }
-
-    public on<T extends keyof LifecycleEvent>(
-        event: T,
-        listener: (event: LifecycleEvent[T]) => unknown,
-        context?: unknown
-    ): this {
-        this.#eventBus.on(event, listener, context);
-        return this;
-    }
-
-    public once<T extends keyof LifecycleEvent>(
-        event: T,
-        listener: (event: LifecycleEvent[T]) => unknown,
-        context?: unknown
-    ): this {
-        this.#eventBus.once(event, listener, context);
-        return this;
-    }
-
-    public off<T extends keyof LifecycleEvent>(
-        event: T,
-        listener: (event: LifecycleEvent[T]) => unknown,
-        context?: unknown
-    ): this {
-        this.#eventBus.off(event, listener, context);
-        return this;
     }
 
     public get api(): LifecycleAPI<CustomProps> {
@@ -428,7 +388,7 @@ export class Lifecycle<CustomProps> extends Debugger implements ProtectedEventEm
     public clear(): Promise<unknown> | unknown {
         this.debug('Call clear().');
         this.#fns = null;
-        this.#eventBus.removeAllListeners();
+        this.removeAllEventListeners();
         return;
     }
 
