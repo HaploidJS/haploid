@@ -1,28 +1,27 @@
-import { filterDOM } from '../../utils/filterDOM';
+import { filterDOM } from '../filterDOM';
 
 describe('filterDOM', () => {
-    beforeEach(() => {
-        document.body.innerHTML = '<div><script>;</script><div><img src="about:blank"/></div></div>';
+    it('does nothing without a root', () => {
+        expect(() => filterDOM(null, () => false)).not.toThrow();
     });
 
-    it('walk <template>', async () => {
-        const tpl = document.createElement('template');
-        tpl.innerHTML = `<ul></ul><div><a></a><i></i></div>`;
-        filterDOM(tpl, (node: Node) => node.nodeName.toLowerCase() === 'a');
-        expect(tpl.content.querySelectorAll('*')).toHaveLength(3);
+    it('removes the nodes that should be skipped', () => {
+        const root = document.createElement('div');
+        root.innerHTML = '<p class="skip">skip</p><p>keep</p>';
+
+        filterDOM(root, node => node instanceof Element && node.classList.contains('skip'));
+
+        expect(root.innerHTML).toBe('<p>keep</p>');
     });
 
-    it(`skip specified tags`, async () => {
-        expect(document.body.querySelectorAll('script,img')).toHaveLength(2);
+    it('walks into a template', () => {
+        const template = document.createElement('template');
+        template.innerHTML = '<p class="skip">skip</p><p>keep</p>';
 
-        filterDOM(document.body, (node: Node) => {
-            if (/(script|img)/i.test(node.nodeName)) {
-                return true;
-            }
+        filterDOM(template, node => node instanceof Element && node.classList.contains('skip'));
 
-            return false;
-        });
-
-        expect(document.body.querySelectorAll('script,img')).toHaveLength(0);
+        // The template's content is walked, not its attributes.
+        expect(template.innerHTML).toBe('<p>keep</p>');
+        expect(template.content.querySelectorAll('p')).toHaveLength(1);
     });
 });

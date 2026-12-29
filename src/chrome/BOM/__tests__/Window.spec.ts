@@ -223,9 +223,25 @@ describe('Window', () => {
         });
     });
 
-    describe.skip('requestIdleCallback/cancelIdleCallback', () => {
+    describe('requestIdleCallback/cancelIdleCallback', () => {
         let win: WindowNode;
+        let idleCallbacks: Map<number, () => void>;
+
         beforeEach(() => {
+            idleCallbacks = new Map();
+            let nextId = 1;
+
+            // jsdom has no requestIdleCallback, and the patch only installs
+            // itself when the browser has one.
+            Reflect.set(window, 'requestIdleCallback', (callback: IdleRequestCallback): number => {
+                const id = nextId++;
+                idleCallbacks.set(id, () => callback({ didTimeout: false, timeRemaining: () => 50 }));
+                return id;
+            });
+            Reflect.set(window, 'cancelIdleCallback', (id: number): void => {
+                idleCallbacks.delete(id);
+            });
+
             win = new WindowNode(
                 'test',
                 {},
@@ -236,6 +252,11 @@ describe('Window', () => {
                     },
                 }
             );
+        });
+
+        afterEach(() => {
+            Reflect.deleteProperty(window, 'requestIdleCallback');
+            Reflect.deleteProperty(window, 'cancelIdleCallback');
         });
 
         it('requestIdleCallback is auto-canceled when destroyed', async () => {
@@ -249,6 +270,68 @@ describe('Window', () => {
             await delay(100);
 
             expect(val).toBe<number>(1); // still 1
+        });
+
+        it('cancelIdleCallback stops the callback', () => {
+            let val = 1;
+            const id = win.node.requestIdleCallback(() => {
+                val++;
+            });
+
+            win.node.cancelIdleCallback(id);
+            idleCallbacks.forEach(callback => callback());
+
+            expect(val).toBe<number>(1);
+        });
+    });
+
+    describe('the patched timers can be cancelled', () => {
+        it('clearTimeout stops the timeout', async () => {
+            const win = new WindowNode('test', {}, {}, { patches: { setTimeout: true } });
+            let val = 1;
+
+            const id = win.node.setTimeout(() => {
+                val++;
+            });
+
+            win.node.clearTimeout(id);
+            await delay(50);
+
+            expect(val).toBe<number>(1);
+
+            win.onDestroy();
+        });
+
+        it('clearInterval stops the interval', async () => {
+            const win = new WindowNode('test', {}, {}, { patches: { setInterval: true } });
+            let val = 1;
+
+            const id = win.node.setInterval(() => {
+                val++;
+            });
+
+            win.node.clearInterval(id);
+            await delay(50);
+
+            expect(val).toBe<number>(1);
+
+            win.onDestroy();
+        });
+
+        it('cancelAnimationFrame stops the frame', async () => {
+            const win = new WindowNode('test', {}, {}, { patches: { requestAnimationFrame: true } });
+            let val = 1;
+
+            const id = win.node.requestAnimationFrame(() => {
+                val++;
+            });
+
+            win.node.cancelAnimationFrame(id);
+            await delay(50);
+
+            expect(val).toBe<number>(1);
+
+            win.onDestroy();
         });
     });
 
