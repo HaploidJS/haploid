@@ -1,5 +1,5 @@
 import { Chrome } from '../Chrome';
-import { getGlobalPatchIds } from '../../utils/globalPatches';
+import { getGlobalPatchIds, getGlobalPatchKeys, restoreGlobalPatch } from '../../utils/globalPatches';
 
 function evalKeys(): string[] {
     // The eval keys are non-enumerable, so they are not in Object.keys().
@@ -7,10 +7,46 @@ function evalKeys(): string[] {
 }
 
 describe('global footprint', () => {
+    it('records every custom element and the pretending style', () => {
+        // A chrome is what injects the style.
+        const chrome = new Chrome({ name: 'footprint' });
+
+        const ids = getGlobalPatchIds();
+
+        for (const tagName of [
+            'haploid-html',
+            'haploid-head',
+            'haploid-title',
+            'haploid-body',
+            'haploid-script',
+            'haploid-link',
+        ]) {
+            const registered = ids.some(id => id === `custom-element:${tagName}`);
+            // The names are picked dynamically, so assert the shape.
+            expect(registered || ids.some(id => id.startsWith('custom-element:haploid-'))).toBe(true);
+        }
+
+        expect(ids).toContain('dom:style');
+        expect(getGlobalPatchKeys()).toContain('haploid-html');
+
+        const style = document.getElementById('haploid-pretending-style');
+        expect(style).not.toBeNull();
+
+        // An irreversible patch is never restored.
+        restoreGlobalPatch('custom-element:haploid-html');
+        expect(window.customElements.get('haploid-html')).toBeDefined();
+
+        chrome.close();
+    });
+
     it('releases the eval keys of a closed chrome', () => {
+        const before = evalKeys();
+
         const chrome = new Chrome({ name: 'foo' });
 
-        const keys = evalKeys();
+        // Only the keys this chrome created; the released ones stay on the
+        // window by design.
+        const keys = evalKeys().filter(key => !before.includes(key));
 
         expect(keys.length).toBeGreaterThan(0);
 

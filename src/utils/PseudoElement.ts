@@ -1,4 +1,5 @@
 import { getAvaliableCustomElementName } from './getAvaliableCustomElementName';
+import { registerGlobalPatch } from './globalPatches';
 import { toAbsolutePath } from './url';
 
 class HaploidScriptElement extends HTMLElement {}
@@ -9,6 +10,22 @@ export const HAPLOID_LINK_TAG_NAME = getAvaliableCustomElementName('haploid-link
 
 window.customElements.define(HAPLOID_SCRIPT_TAG_NAME, HaploidScriptElement);
 window.customElements.define(HAPLOID_LINK_TAG_NAME, HaploidLinkElement);
+
+// A custom element cannot be undefined, so these are recorded but never
+// restored.
+for (const tagName of [HAPLOID_SCRIPT_TAG_NAME, HAPLOID_LINK_TAG_NAME]) {
+    registerGlobalPatch({
+        id: `custom-element:${tagName}`,
+        globalKey: tagName,
+        irreversible: true,
+        install: (): void => {
+            // Already defined by the module above.
+        },
+        restore: (): void => {
+            // Irreversible.
+        },
+    });
+}
 
 export function createPseudoScriptElement(props?: PropertyDescriptorMap): HTMLScriptElement {
     const script = document.createElement(HAPLOID_SCRIPT_TAG_NAME);

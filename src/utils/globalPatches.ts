@@ -23,11 +23,19 @@ export type GlobalPatch = {
      */
     globalKey?: string;
     /**
+     * Whether the patch can be undone.
+     *
+     * A custom element, once defined, cannot be undefined, so its registration
+     * is recorded for the audit but never restored.
+     */
+    irreversible?: boolean;
+    /**
      * Put the patch on the host window.
      */
     install: () => void;
     /**
-     * Put the host window back the way it was.
+     * Put the host window back the way it was. Never called for an
+     * irreversible patch.
      */
     restore: () => void;
 };
@@ -65,7 +73,10 @@ export function restoreGlobalPatch(id: string): void {
         return;
     }
 
-    patch.restore();
+    if (!patch.irreversible) {
+        patch.restore();
+    }
+
     map.delete(id);
 }
 
@@ -80,7 +91,9 @@ export function restoreAllGlobalPatches(): void {
     const patches = [...map.values()].reverse();
 
     for (const patch of patches) {
-        patch.restore();
+        if (!patch.irreversible) {
+            patch.restore();
+        }
     }
 
     map.clear();

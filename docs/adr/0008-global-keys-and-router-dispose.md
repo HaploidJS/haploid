@@ -19,6 +19,9 @@ Router 为了统一接管导航，会改写 `history.pushState/replaceState` 与
 | `__HAPLOID_DISABLE_DEADLOOP_DETECT__`                                                                                     | 死循环检测开关（测试用）                   |
 | `__HAPLOID_MAX_LOAD_CONCURRENCY__`                                                                                        | 只读：并发加载上限（宿主设置，haploid 不写） |
 
+| `haploid-pretending-style`（宿主 `document.head` 上的 `<style>`）                                                          | 伪元素显示规则，首次构造 shadow document 时注入，可撤销 |
+| `custom-element:haploid-{html,head,title,body,script,link}`                                                                | 6 个自定义元素，不可撤销 |
+
 全局补丁登记表本身不占用新的 window 键：它存放在 `__HAPLOID_GLOBAL_MAP_*__` 之下，
 因此多个 bundle 共享同一份登记。
 
