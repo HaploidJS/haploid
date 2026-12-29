@@ -158,6 +158,99 @@ describe('NavigationCycle', () => {
         expect(outcomes[0]).toMatchObject({ vetoed: false, redirectUrls: [] });
     });
 
+    it('flushes the events of a navigation that asks for a redirect', async () => {
+        const events = new DelayedEventDispatcher();
+        events.install();
+
+        const listener = jest.fn();
+        window.addEventListener('popstate', listener);
+
+        const event = new PopStateEvent('popstate');
+        events.enqueue(event);
+
+        const redirector: RerouteConsumer = {
+            async accept(nav, context): Promise<void> {
+                // Asks for a redirect and never reports the DOM is ready:
+                // the navigation still has to flush.
+                context.vote({ redirectUrl: '/other' });
+            },
+        };
+
+        const cycle = new NavigationCycle({
+            navigation: { ...baseNavigation, event },
+            consumers: [redirector],
+            events,
+            onDecided: (): void => {},
+        });
+
+        await cycle.run();
+
+        expect(listener).toHaveBeenCalledTimes(1);
+
+        window.removeEventListener('popstate', listener);
+        events.restore();
+    });
+
+    it('counts a report once even when the consumer and the cycle both report', async () => {
+        const first: RerouteConsumer = {
+            async accept(nav, context): Promise<void> {
+                context.vote({ redirectUrl: '/other' });
+                // The cycle already reported for the redirect.
+                context.domReady();
+                context.domReady();
+            },
+        };
+
+        const second: RerouteConsumer = {
+            async accept(nav, context): Promise<void> {
+                context.vote({});
+                context.domReady();
+            },
+        };
+
+        const { cycle, outcomes } = createCycle([first, second]);
+
+        // A double report must not make the second consumer's report
+        // unnecessary.
+        await cycle.run();
+
+        expect(outcomes).toHaveLength(1);
+    });
+
+    it('does not flush a vetoed navigation', async () => {
+        const events = new DelayedEventDispatcher();
+        events.install();
+
+        const listener = jest.fn();
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+        window.addEventListener('popstate', listener);
+
+        const event = new PopStateEvent('popstate');
+        events.enqueue(event);
+
+        const vetoer: RerouteConsumer = {
+            async accept(nav, context): Promise<void> {
+                context.vote({ veto: true });
+            },
+        };
+
+        const cycle = new NavigationCycle({
+            navigation: { ...baseNavigation, event },
+            consumers: [vetoer],
+            events,
+            onDecided: (): void => {},
+        });
+
+        await cycle.run();
+
+        expect(listener).not.toHaveBeenCalled();
+        expect(warn).not.toHaveBeenCalled();
+
+        window.removeEventListener('popstate', listener);
+        events.restore();
+        warn.mockRestore();
+    });
+
     it('fires the delayed events when the DOM is ready', async () => {
         const events = new DelayedEventDispatcher();
         events.install();

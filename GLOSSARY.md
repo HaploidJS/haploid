@@ -28,6 +28,7 @@ haploid 的领域语言。写代码、写文档、提 issue 时用这里的词�
 | **导航周期（navigation cycle）** | 一次导航从被提出到它的延迟事件被派发的全过程 | `router/NavigationCycle` |
 | **否决（veto）** | 消费者否决一次导航，或要求改道到另一个 URL | `RerouteConsumer` |
 | **消费者（consumer）** | 路由的参与者：对每次导航表态，并在导航被放行后动手 | `RerouteConsumer` |
+| **就绪（domReady）** | 容器为一次导航完成激活的信号；周期保证批准的导航终会派发事件 | `NavigationCycle.Readiness` |
 
 ## 挂载
 

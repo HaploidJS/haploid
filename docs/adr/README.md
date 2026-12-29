@@ -20,5 +20,6 @@
 | [0014](0014-asset-resolution.md)                  | 资产解析：一份 module        | Accepted                     |
 | [0015](0015-navigation-cycle.md)                   | 导航协议沉进 NavigationCycle | Accepted                     |
 | [0016](0016-in-flight-order.md)                    | 指令等待顺序成为一张表   | Accepted                     |
+| [0017](0017-navigation-readiness.md)               | 导航就绪由周期保证       | Accepted                     |
 | [0018](0018-directive-prologue.md)                 | 指令前奏与指令枚举归位   | Accepted                     |
 | [0019](0019-container-registry.md)                 | 容器注册表的不变量       | Accepted                     |

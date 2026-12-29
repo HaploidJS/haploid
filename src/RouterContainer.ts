@@ -147,6 +147,7 @@ export class RouterContainer<
         // And its event will never be fired.
         if (outcome.vetoed) {
             this.debug('%O is vetoed, cancel activating %s.', navigation, appToBeActivated?.name);
+            context.domReady();
             return;
         } else if (outcome.redirectUrls.length === 1) {
             this.debug(
@@ -154,12 +155,14 @@ export class RouterContainer<
                 outcome.redirectUrls[0],
                 appToBeActivated?.name
             );
+            context.domReady();
             return;
         }
 
         // Check if already skipped.
         if (!this.#navigationArbiter.isLatest(navigationToken)) {
             this.debug('There must be newer app to be activating, cancel activating %s.', appToBeActivated?.name);
+            context.domReady();
             return;
         }
 
