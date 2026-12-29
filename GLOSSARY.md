@@ -47,5 +47,6 @@ haploid 的领域语言。写代码、写文档、提 issue 时用这里的词�
 | **导航（navigation）** | URL 或 history state 的一次变化 | `router/types` |
 | **延迟派发（delayed dispatch）** | 导航事件先被扣住，等消费者投票通过后再放行 | `router/DelayedEventDispatcher` |
 | **全局补丁（global patch）** | haploid 对宿主 window/history 的一次改动，登记了安装与卸载方式 | `utils/globalPatches`，见 [ADR-0008](docs/adr/0008-global-keys-and-router-dispose.md) |
+| **宿主资源（host resource）** | 一个 app 在宿主 window 上占着的定时器、XHR、observer、abort controller；销毁时统一释放 | `chrome/BOM/HostResources`，见 [ADR-0023](docs/adr/0023-host-resources.md) |
 | **资产（assets）** | 一个应用的脚本与样式 | `AssetsMap` |
 | **入口（entry）** | 应用的资源入口：URL、HTML、JS、JSON | `AppEntry` |
