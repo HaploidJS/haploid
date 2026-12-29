@@ -5,7 +5,7 @@ import { App } from './App';
 
 import { sanitizeActiveWhen } from './utils/sanitizeActiveWhen';
 import { parseUri } from './utils/navigateToUrl';
-import { createActivationArbiter } from './utils/ActivationArbiter';
+import { createReserveArbiter } from './utils/ActivationArbiter';
 
 export type RouterAppOptions = {
     activeWhen: Activity;
@@ -95,7 +95,7 @@ export class RouterContainer<
      * so it reserves a generation and only occupies it after its own checks.
      * The activation itself is arbitrated by the container.
      */
-    #navigationArbiter = createActivationArbiter<string | null>();
+    #navigationArbiter = createReserveArbiter();
 
     private async checkAppActivity(navigation: RouterNavigation, context: RerouteContext): Promise<void> {
         const navigationToken = this.#navigationArbiter.reserve();

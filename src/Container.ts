@@ -2,7 +2,7 @@ import { __HAPLOID_GLOBAL_MAP_DOM_CONTAINER__, DEFAULT_HAPLOID_MAX_LOAD_CONCURRE
 import { AsyncSeriesBailHook } from './tapable/index';
 import { setupAppLoadAtomic } from './load-atomic';
 import { getUniversalDevTool } from './DevTool';
-import { createActivationArbiter } from './utils/ActivationArbiter';
+import { createClaimArbiter } from './utils/ActivationArbiter';
 import type { RouterNavigation } from './router/types';
 import { App, AppAPI, AppState } from './App';
 import type { AppPlugin } from './Plugin';
@@ -64,6 +64,13 @@ export type ActivationRequest = {
 };
 
 export type ContainerHooks = {
+    /**
+     * A notification: the root DOM is ready for the app being activated.
+     *
+     * It fires right before the activation is told that the root is ready
+     * (`ActivationRequest.onRootReady`), so it observes the same fact but
+     * does not drive the activation.
+     */
     afterrootready: AsyncSeriesBailHook<{ source: ActivationRequest['source'] }, void>;
 };
 
@@ -76,7 +83,7 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
     readonly #apps: App<AppAdditionalOptions, unknown>[] = [];
     readonly #appNameRegistry: Set<string> = new Set();
 
-    #activationArbiter = createActivationArbiter<string | null>();
+    #activationArbiter = createClaimArbiter<string | null>();
 
     #destroying = false;
     #destroyed = false;

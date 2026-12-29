@@ -21,7 +21,8 @@ haploid 的领域语言。写代码、写文档、提 issue 时用这里的词�
 | **中断（interrupted）** | 一个阶段因为新指令而提前放弃，不是失败 | `AppError.interrupted` |
 | **在途工作（in-flight work）** | 一个指令留下的、还没结束的 promise；新指令要先等它 | `InFlightWork` |
 | **激活（activation）** | 把一个应用挂到容器根节点上的过程 | `Container.activateAppByName` |
-| **激活代际（activation generation）** | 一次激活的令牌；await 之后若出现更新的代际，本次激活让位 | `utils/ActivationArbiter`，见 [ADR-0003](docs/adr/0003-activation-generation.md) |
+| **激活代际（activation generation）** | 一次激活的令牌；await 之后若出现更新的代际，本次激活让位 | `createClaimArbiter`，见 [ADR-0003](docs/adr/0003-activation-generation.md) |
+| **导航代际（navigation generation）** | 一次导航的令牌；被否决的导航不占用代际，因此不影响前一个 | `createReserveArbiter` |
 | **激活请求（activation request）** | 容器与它的子类之间传递的"要激活谁、从哪来"的请求 | `ActivationRequest` |
 | **重定向（reroute）** | 一次导航引发的重新裁决：哪些应用该被激活 | `Router.reroute` |
 | **导航周期（navigation cycle）** | 一次导航从被提出到它的延迟事件被派发的全过程 | `router/NavigationCycle` |
