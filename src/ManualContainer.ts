@@ -24,6 +24,12 @@ export class ManualContainer<
     public async activateApp(name: string | null): Promise<AppAPI<AppAdditionalOptions, unknown> | null> {
         this.debug('Call activateApp(%s).', name);
         this.throwErrorIfDestroy();
-        return (await this.activateAppByName(name, `manual(${name})`))?.api ?? null;
+        return (
+            (
+                await this.activateAppByName(name, {
+                    source: `manual(${name})`,
+                })
+            )?.api ?? null
+        );
     }
 }

@@ -88,11 +88,18 @@ export class RouterContainer<
         return firstMatched;
     }
 
-    #activationArbiter = createActivationArbiter<string | null>();
+    /**
+     * The generation of the *navigation*, not of the activation.
+     *
+     * A navigation that ends up vetoed must not invalidate the previous one,
+     * so it reserves a generation and only occupies it after its own checks.
+     * The activation itself is arbitrated by the container.
+     */
+    #navigationArbiter = createActivationArbiter<string | null>();
 
     private async checkAppActivity(descriptor: RerouteDescriptor): Promise<void> {
-        const activationToken = this.#activationArbiter.reserve();
         const { navigation, cancelOneVoteVeto } = descriptor;
+        const navigationToken = this.#navigationArbiter.reserve();
         let cancelNavigation = false;
         let redirectUrl: string | undefined = undefined;
 
@@ -143,16 +150,22 @@ export class RouterContainer<
         }
 
         // Check if already skipped.
-        if (!this.#activationArbiter.isLatest(activationToken)) {
+        if (!this.#navigationArbiter.isLatest(navigationToken)) {
             this.debug('There must be newer app to be activating, cancel activating %s.', appToBeActivated?.name);
             return;
         }
 
         // Occupy the generation only after passing the checks above: a vetoed
         // navigation must not invalidate the previous one.
-        this.#activationArbiter.confirm(activationToken);
+        this.#navigationArbiter.confirm(navigationToken);
 
-        this.activateAppByName(appToBeActivated?.name ?? null, descriptor).catch(err => {
+        this.activateAppByName(appToBeActivated?.name ?? null, {
+            source: descriptor,
+            // The navigation may go on once the root DOM is ready.
+            onRootReady: (): void => {
+                descriptor.domReadyCounter.count();
+            },
+        }).catch(err => {
             if (appToBeActivated?.name) {
                 console.warn(`Reroute to ${appToBeActivated?.name} failed:`, err);
             }
@@ -211,10 +224,6 @@ export class RouterContainer<
         this.#router.registerConsumer(this.#consumer);
 
         this.on('appregisteredchange', this.triggerReroute, this);
-
-        this.hooks.afterrootready.tapPromise(`${this}`, ({ source }) => {
-            return (source as RerouteDescriptor).domReadyCounter.count();
-        });
 
         // Must reoute in macro task.
         setTimeout(() => {
