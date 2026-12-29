@@ -81,7 +81,6 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
     readonly #options: ContainerBaseOptions & ContainerAdditionalOptions;
 
     readonly #apps: App<AppAdditionalOptions, unknown>[] = [];
-    readonly #appNameRegistry: Set<string> = new Set();
 
     #activationArbiter = createClaimArbiter<string | null>();
 
@@ -176,13 +175,16 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
     }
 
     /**
-     * The registered apps, for subclasses to read.
+     * A snapshot of the registered apps, for subclasses to read.
      *
-     * Read-only on purpose: mutating the collection behind the container's
-     * back would skip the `appregisteredchange` event (see #appsProxy).
+     * A snapshot on purpose: handing out the collection would let a subclass
+     * mutate it behind the container's back, which skips the
+     * `appregisteredchange` event the router container relies on (see
+     * #appsProxy). It is frozen so the snapshot cannot be handed on as a
+     * mutable view either.
      */
     protected get appsOtherThanAPI(): readonly App<AppAdditionalOptions, unknown>[] {
-        return this.#apps;
+        return Object.freeze([...this.#apps]);
     }
 
     public get name(): string {
@@ -295,14 +297,20 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
             return preload;
         };
 
+        // Names taken by this batch: #apps is only extended after the whole
+        // batch, so a duplicate inside one batch has to be tracked here.
+        const namesInBatch = new Set<string>();
+
         const newApps = apps
             .map(appOptions => {
                 try {
-                    if (this.#appNameRegistry.has(appOptions.name)) {
+                    if (namesInBatch.has(appOptions.name) || this.#findAppByName(appOptions.name)) {
                         throw Error(
                             `The name ${appOptions.name} as an app name has been registered before in ${this}.`
                         );
                     }
+
+                    namesInBatch.add(appOptions.name);
 
                     const app = new App<AppAdditionalOptions & AdditionalOptions, CustomProps>(
                         Object.assign({ preload: getPreload(appOptions.name) }, appOptions)
@@ -312,7 +320,6 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
                         plugin({ app: app.api, debug: baseDebugger.extend(`${name}(${app.name})`) });
                     }
 
-                    this.#appNameRegistry.add(app.name);
                     return app;
                 } catch (error) {
                     // Register failed does not break down.
@@ -372,7 +379,6 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
             this.debug('Unload app %s completed, now remove it from registery.');
             // Use proxy to be reactive.
             this.#appsProxy.splice(idx, 1);
-            this.#appNameRegistry.delete(name);
         });
     }
 
@@ -501,7 +507,7 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
         this.#destroyPromise = simplePromiseAllSettled(this.#apps.map(app => app.unload())).then(() => {
             this.debug('All apps are unloaded.');
 
-            this.#appNameRegistry.clear();
+            // #apps is cleared below.
 
             if ('string' !== typeof this.#options.root) {
                 this.#domContainerRecord.delete(this.#options.root);
@@ -535,6 +541,10 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
         this.#appsProxyInstance ??= this.#createAppsProxy();
 
         return this.#appsProxyInstance;
+    }
+
+    #findAppByName(name: string): App<AppAdditionalOptions, unknown> | undefined {
+        return this.#apps.find(app => app.name === name);
     }
 
     #createAppsProxy(): App<AppAdditionalOptions, unknown>[] {

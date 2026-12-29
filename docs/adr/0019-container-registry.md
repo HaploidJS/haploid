@@ -12,7 +12,10 @@
 
 ## 决策
 
-1. `appsOtherThanAPI` 返回 `readonly App[]`：子类能读不能改，改数组的路径只有一条。
+1. `appsOtherThanAPI` 返回**冻结的快照**（`Object.freeze([...this.#apps])`）：
+   子类拿到的是副本，运行时的 push 也改不到容器内部；改数组的路径只有一条。
+   名字直接从 `#apps` 派生，`#appNameRegistry`（同一事实的第二份记录）删除；
+   同一批内的重名由批内 Set 兜住。
 2. `afterstart` 里 touch 之后把 `#hotKeys` 置空：热访问列表跟着 LRU 失效。
 3. 新增 `Container/appregisteredchange.spec.ts`：注册、批量注册、注销、以及
    `RouterContainer` 因此重新裁决，各一条。
