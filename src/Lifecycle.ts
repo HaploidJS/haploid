@@ -8,6 +8,7 @@ import { validateLifecycleFn } from './utils/validateLifecycleFn';
 import { promiseIgnoreCatch } from './utils/promiseIgnoreCatch';
 import { asyncSequence } from './utils/asyncSequence';
 import { toArray } from './utils/toArray';
+import { freezeProjection } from './utils/freezeProjection';
 
 /**
  * Return this from a lifecycle bail hook (bootstrap/mount/unmount/update) to
@@ -250,58 +251,64 @@ export class Lifecycle<CustomProps> extends EventBus<LifecycleEvent> implements 
     }
 
     public get api(): LifecycleAPI<CustomProps> {
-        const getCustomProps = (): CustomProps => this.customProps;
-        const getFns = (): LifecycleFns<CustomProps> | null => this.fns;
-        const getHistory = (): readonly LifecycleHistory[] => this.#history.map(item => ({ ...item }));
-        const getHasEverMounted = (): boolean => this.hasEverMounted;
-        const getNeedsUnmount = (): boolean => this.needsUnmount;
-
-        if (!this.#apiInstance) {
-            this.#apiInstance = Object.freeze({
-                hooks: this.hooks,
-                get customProps(): CustomProps {
-                    return getCustomProps();
-                },
-                get history(): readonly LifecycleHistory[] {
-                    return getHistory();
-                },
-                get hasEverMounted(): boolean {
-                    return getHasEverMounted();
-                },
-                get needsUnmount(): boolean {
-                    return getNeedsUnmount();
-                },
-                fns: Object.freeze({
-                    call: (
-                        fnName: keyof LifecycleFns<CustomProps>,
-                        arg: CustomProps,
-                        options?: {
-                            allowUndefined?: boolean;
-                            onEach?: (index: number, total: number) => void;
-                        }
-                    ): Promise<void> => {
-                        return this.#callLifecycleFn(fnName, arg, options);
-                    },
-                    get raw(): LifecycleFns<CustomProps> | null {
-                        return getFns();
-                    },
-                }),
-                on: (...args): LifecycleAPI<CustomProps> => {
+        this.#apiInstance ??= freezeProjection<LifecycleAPI<CustomProps>>({
+            hooks: (): LifecycleHooks<CustomProps> => this.hooks,
+            customProps: (): CustomProps => this.customProps,
+            history: (): readonly LifecycleHistory[] => this.#snapshotHistory(),
+            hasEverMounted: (): boolean => this.hasEverMounted,
+            needsUnmount: (): boolean => this.needsUnmount,
+            fns: (): LifecycleAPI<CustomProps>['fns'] => this.#projectedFns(),
+            on:
+                (): LifecycleAPI<CustomProps>['on'] =>
+                (...args): LifecycleAPI<CustomProps> => {
                     this.on(...args);
                     return this.api;
                 },
-                once: (...args): LifecycleAPI<CustomProps> => {
+            once:
+                (): LifecycleAPI<CustomProps>['once'] =>
+                (...args): LifecycleAPI<CustomProps> => {
                     this.once(...args);
                     return this.api;
                 },
-                off: (...args): LifecycleAPI<CustomProps> => {
+            off:
+                (): LifecycleAPI<CustomProps>['off'] =>
+                (...args): LifecycleAPI<CustomProps> => {
                     this.off(...args);
                     return this.api;
                 },
-            });
-        }
+        });
 
         return this.#apiInstance;
+    }
+
+    #snapshotHistory(): readonly LifecycleHistory[] {
+        return this.#history.map(item => ({ ...item }));
+    }
+
+    #fnsInstance: LifecycleAPI<CustomProps>['fns'] | null = null;
+
+    #projectedFns(): LifecycleAPI<CustomProps>['fns'] {
+        // The getter below runs on the literal, so it cannot capture `this`.
+        // eslint-disable-next-line @typescript-eslint/no-this-alias
+        const lifecycle = this;
+
+        this.#fnsInstance ??= Object.freeze({
+            call: (
+                fnName: keyof LifecycleFns<CustomProps>,
+                arg: CustomProps,
+                options?: {
+                    allowUndefined?: boolean;
+                    onEach?: (index: number, total: number) => void;
+                }
+            ): Promise<void> => {
+                return lifecycle.#callLifecycleFn(fnName, arg, options);
+            },
+            get raw(): LifecycleFns<CustomProps> | null {
+                return lifecycle.#fns;
+            },
+        });
+
+        return this.#fnsInstance;
     }
 
     public async bootstrap(): Promise<void> {
