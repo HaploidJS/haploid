@@ -17,3 +17,4 @@
 | [0011](0011-event-bus.md)                         | 事件管道收敛到 EventBus      | Accepted                     |
 | [0012](0012-mount-ledger.md)                      | 挂载事实由 Lifecycle 记账    | Accepted                     |
 | [0013](0013-public-surface-closure.md)            | 公开 interface 必须自闭合    | Accepted                     |
+| [0014](0014-asset-resolution.md)                  | 资产解析：一份 module        | Accepted                     |

@@ -4,6 +4,8 @@ import {
     AppState,
     RerouteDescriptor,
     type AppAPI,
+    type AppEntry,
+    type IgnoreAsset,
     type RerouteConsumer,
     type RouterNavigation,
 } from '../index';
@@ -41,8 +43,13 @@ describe('public surface', () => {
             state: AppState.NOT_LOADED,
         };
 
+        const entry: AppEntry = { url: 'http://example.com/entry.js' };
+        const ignore: IgnoreAsset = /ignored/;
+
         expect(navigation.newUrl).toBe('/next');
         expect(typeof consumer.accept).toBe('function');
         expect(api.state).toBe(AppState.NOT_LOADED);
+        expect(entry.url).toBe('http://example.com/entry.js');
+        expect(ignore.test('ignored')).toBe(true);
     });
 });
