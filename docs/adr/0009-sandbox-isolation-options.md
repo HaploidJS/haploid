@@ -27,7 +27,9 @@ haploid 对子应用的隔离有两层：`sandbox` 代理模式（`WindowNode` +
 
 决定：**fail closed**。`ShadowESEngine.execESMScript` 直接 reject（错误信息说明原因），
 而不是静默降级；`ESEngine` 的 interface 也写明契约——"要么在自己的 realm 里求值，要么 reject"。
-真正隔离 ESM 需要 seam 增加"求值上下文"这一维，属于另一个立项。
+
+后续（见 [ADR-0025](0025-esm-in-sandbox.md)）：无 import 的 ESM 入口通过"转成经典脚本 +
+同步求值"在 shadow 里跑起来了；带 import 的模块仍然拒绝，真正支持它需要 iframe realm。
 
 ## 后果
 

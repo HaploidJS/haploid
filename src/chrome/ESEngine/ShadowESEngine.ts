@@ -1,5 +1,6 @@
 import { BaseESEngine } from './BaseESEngine';
 import type { ScriptNode } from '../../node';
+import { transformEsm } from './transformEsm';
 
 export class ShadowESEngine extends BaseESEngine {
     constructor(...args: ConstructorParameters<typeof BaseESEngine>) {
@@ -10,13 +11,28 @@ export class ShadowESEngine extends BaseESEngine {
         return 'chrome:ShadowESEngine';
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     protected override execESMScript<T = any>(script: ScriptNode): Promise<T> {
-        // An ES module is loaded by the host document's module loader, so it
-        // would run with the host's globals: the isolation this engine exists
-        // for would be lost silently. Fail instead of pretending.
-        return Promise.reject(
-            Error(`${this} cannot evaluate an ES module in the sandbox: import() runs in the host realm.`)
-        );
+        // `import()` would run the module in the host realm - the isolation
+        // this engine exists for. So the module is turned into a classic
+        // script, which is evaluated synchronously while the shadow's globals
+        // are applied to the window (see `getExecESMHooks`).
+        const appliedKeys: PropertyKey[] = [];
+
+        try {
+            const transformed = transformEsm(script.content);
+
+            this.debug('Module exports: %O.', transformed.names);
+
+            appliedKeys.push(...this.windowShadow.applyEnvironment(this.windowShadow.shadow));
+
+            const exported = this.scopedEvaluator.evaluateReturning<T>(this.fixSourceURL(transformed.code, script.src));
+
+            return Promise.resolve(exported);
+        } catch (error) {
+            return Promise.reject(error);
+        } finally {
+            this.windowShadow.revertEnvironment(appliedKeys);
+        }
     }
 }
