@@ -47,6 +47,14 @@ interface ContainerBaseOptions {
     root: string | Element;
     maxLoadConcurrency?: number;
     preload?: PreloadSetting;
+    /**
+     * Dependencies shared by every app of this container.
+     *
+     * An app can override a key with its own `externals`. A value may be a
+     * shared dependency (`{ src, global }`), which is loaded once for the
+     * whole host.
+     */
+    externals?: Record<string, unknown>;
 }
 
 /**
@@ -403,7 +411,11 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
                     namesInBatch.add(appOptions.name);
 
                     const app = new App<AppAdditionalOptions & AdditionalOptions, CustomProps>(
-                        Object.assign({ preload: getPreload(appOptions.name) }, appOptions)
+                        Object.assign({ preload: getPreload(appOptions.name) }, appOptions, {
+                            // The container's externals are the default; an app
+                            // can override a key.
+                            externals: { ...this.#options.externals, ...appOptions.externals },
+                        })
                     );
 
                     for (const [name, plugin] of [...plugins, ...internalPlugins]) {

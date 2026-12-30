@@ -30,3 +30,4 @@
 | [0024](0024-reflected-properties.md)               | 伪元素的反射属性表       | Accepted                     |
 | [0025](0025-esm-in-sandbox.md)                     | 沙箱里的 ES 模块         | Accepted                     |
 | [0026](0026-container-diagnostics.md)              | 容器的决策可诊断         | Accepted                     |
+| [0027](0027-shared-dependencies.md)                | 共享依赖                 | Accepted                     |

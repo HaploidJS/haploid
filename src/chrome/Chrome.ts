@@ -1,5 +1,6 @@
 import { getUniversalGlobalExportResolver } from '../GlobalExportResolver';
 import { analyse, urlRewrite, createFetchResourceOptions } from './utils';
+import { resolveExternals } from '../utils/sharedDependencies';
 import { WindowNode, RawWindowNode, WindowShadow } from './BOM/';
 import { ScriptNode, StyleNode } from '../node/';
 import { ChromeOptions, LifecycleFns } from '../Def';
@@ -168,6 +169,22 @@ export class Chrome<T = unknown> extends Debugger {
         }
     }
 
+    /**
+     * The externals of this app, resolved.
+     *
+     * A shared dependency is loaded before any script runs, so the entry can
+     * `require` it.
+     */
+    #externals: Record<string, unknown> | null = null;
+
+    async #ensureExternals(): Promise<void> {
+        if (null !== this.#externals) {
+            return;
+        }
+
+        this.#externals = await resolveExternals(this.#options.externals);
+    }
+
     public async load(
         entry: ScriptNode | null,
         depScripts: ScriptNode[] = [],
@@ -181,6 +198,9 @@ export class Chrome<T = unknown> extends Debugger {
             nonDepScripts,
             styles
         );
+
+        // The shared dependencies must be there before any script runs.
+        await this.#ensureExternals();
         // ⬇️ Downloading styles should block process.
         await Promise.all(
             styles.map(s => s.downloadContent(createFetchResourceOptions(s.href, this.#options.fetchResourceOptions)))
@@ -243,6 +263,10 @@ export class Chrome<T = unknown> extends Debugger {
     public executeEntryAndGetLifecycle<T>(entry: ScriptNode): Promise<LifecycleFns<T> | undefined> {
         const jsType = this.#options.jsExportType;
 
+        if (null === this.#externals) {
+            return this.#ensureExternals().then(() => this.executeEntryAndGetLifecycle<T>(entry));
+        }
+
         this.debug('Call executeEntryAndGetLifecycle(%s) by type %s.', entry, jsType);
 
         switch (jsType) {
@@ -284,7 +308,7 @@ export class Chrome<T = unknown> extends Debugger {
 
         const require = (key: string): unknown => {
             this.debug('Call require(%s).', key);
-            return this.#options.externals ? Reflect.get(this.#options.externals, key) : undefined;
+            return Reflect.get(this.#externals ?? {}, key);
         };
 
         this.#execScriptNode(entry, undefined, {
