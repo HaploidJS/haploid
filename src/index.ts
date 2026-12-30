@@ -55,4 +55,5 @@ export { getUniversalGlobalExportResolver } from './GlobalExportResolver';
 export type { GlobalExportResolver } from './GlobalExportResolver';
 
 export { registerWebComponents } from './web-components';
+export type { ContainerDiagnostics, Decision, DecisionRecord } from './Container';
 export type { ParsedAppOptions, AppElement, ContainerElement } from './web-components';

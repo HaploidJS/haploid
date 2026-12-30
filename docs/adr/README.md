@@ -29,3 +29,4 @@
 | [0023](0023-host-resources.md)                     | 宿主资源登记表           | Accepted                     |
 | [0024](0024-reflected-properties.md)               | 伪元素的反射属性表       | Accepted                     |
 | [0025](0025-esm-in-sandbox.md)                     | 沙箱里的 ES 模块         | Accepted                     |
+| [0026](0026-container-diagnostics.md)              | 容器的决策可诊断         | Accepted                     |

@@ -143,10 +143,17 @@ export class RouterContainer<
         // must not let the app be activated.
         const outcome = await context.outcome;
 
+        const startedAt = Date.now();
+
         // Being vetoed means this navigation(if exists) is cancelled and has been removed from queue.
         // And its event will never be fired.
         if (outcome.vetoed) {
             this.debug('%O is vetoed, cancel activating %s.', navigation, appToBeActivated?.name);
+            this.diagnose({
+                app: appToBeActivated?.name ?? null,
+                decision: 'vetoed',
+                duration: Date.now() - startedAt,
+            });
             context.domReady();
             return;
         } else if (outcome.redirectUrls.length === 1) {
@@ -155,6 +162,12 @@ export class RouterContainer<
                 outcome.redirectUrls[0],
                 appToBeActivated?.name
             );
+            this.diagnose({
+                app: appToBeActivated?.name ?? null,
+                decision: 'redirected',
+                duration: Date.now() - startedAt,
+                redirectUrl: outcome.redirectUrls[0],
+            });
             context.domReady();
             return;
         }
@@ -162,6 +175,11 @@ export class RouterContainer<
         // Check if already skipped.
         if (!this.#navigationArbiter.isLatest(navigationToken)) {
             this.debug('There must be newer app to be activating, cancel activating %s.', appToBeActivated?.name);
+            this.diagnose({
+                app: appToBeActivated?.name ?? null,
+                decision: 'superseded',
+                duration: Date.now() - startedAt,
+            });
             context.domReady();
             return;
         }

@@ -4,6 +4,7 @@ import { setupAppLoadAtomic } from './load-atomic';
 import { getUniversalDevTool } from './DevTool';
 import { createClaimArbiter } from './utils/ActivationArbiter';
 import type { RouterNavigation } from './router/types';
+import type { AppDirective } from './AppDirective';
 import { App, AppAPI, AppState } from './App';
 import type { AppPlugin } from './Plugin';
 import type { AppOptions } from './Def';
@@ -36,6 +37,11 @@ export interface ContainerEvent {
     appregistererror: { error: Error };
 }
 
+/**
+ * How many decisions a container remembers.
+ */
+const DECISIONS_LIMIT = 20;
+
 interface ContainerBaseOptions {
     name: string;
     root: string | Element;
@@ -63,6 +69,56 @@ export type ActivationRequest = {
     onRootReady?: () => void;
 };
 
+/**
+ * What a container decided about an app.
+ */
+export type Decision = 'activated' | 'no-app' | 'vetoed' | 'redirected' | 'superseded' | 'failed';
+
+export type DecisionRecord = {
+    /**
+     * When it was decided, in ms since the epoch.
+     */
+    readonly at: number;
+    /**
+     * The app it is about, if any.
+     */
+    readonly app: string | null;
+    readonly decision: Decision;
+    /**
+     * How long the decision took to come out, in ms.
+     */
+    readonly duration: number;
+    /**
+     * Where it redirected, for a redirect.
+     */
+    readonly redirectUrl?: string;
+    /**
+     * What went wrong, for a failure.
+     */
+    readonly error?: string;
+};
+
+/**
+ * What a container decided, and what its apps are doing.
+ *
+ * A container is a black box to whoever operates it: "my app did not show
+ * up" needs an answer, and this is it.
+ */
+export type ContainerDiagnostics = {
+    /**
+     * The last decisions, newest first.
+     */
+    readonly decisions: ReadonlyArray<DecisionRecord>;
+    /**
+     * The registered apps and where they are.
+     */
+    readonly apps: ReadonlyArray<{
+        readonly name: string;
+        readonly state: AppState;
+        readonly directive: AppDirective;
+    }>;
+};
+
 export type ContainerHooks = {
     /**
      * A notification: the root DOM is ready for the app being activated.
@@ -83,6 +139,11 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
     readonly #apps: App<AppAdditionalOptions, unknown>[] = [];
 
     #activationArbiter = createClaimArbiter<string | null>();
+
+    /**
+     * The decisions this container made, oldest first.
+     */
+    #decisions: DecisionRecord[] = [];
 
     #destroying = false;
     #destroyed = false;
@@ -185,6 +246,35 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
      */
     protected get appsOtherThanAPI(): readonly App<AppAdditionalOptions, unknown>[] {
         return Object.freeze([...this.#apps]);
+    }
+
+    /**
+     * What this container decided, and what its apps are doing.
+     */
+    public get diagnostics(): ContainerDiagnostics {
+        return Object.freeze({
+            decisions: Object.freeze(this.#decisions.map(record => Object.freeze({ ...record })).reverse()),
+            apps: Object.freeze(
+                this.#apps.map(app =>
+                    Object.freeze({
+                        name: app.name,
+                        state: app.state,
+                        directive: app.latestDirective,
+                    })
+                )
+            ),
+        });
+    }
+
+    /**
+     * Remember what was decided. Only the last {@link DECISIONS_LIMIT} are kept.
+     */
+    protected diagnose(decision: Omit<DecisionRecord, 'at'>): void {
+        this.#decisions.push({ at: Date.now(), ...decision });
+
+        if (this.#decisions.length > DECISIONS_LIMIT) {
+            this.#decisions.shift();
+        }
     }
 
     public get name(): string {
@@ -394,6 +484,7 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
 
         const { source } = request;
 
+        const startedAt = Date.now();
         const activationToken = this.#activationArbiter.claim(name);
 
         const appToBeActivated = this.#apps.find(app => app.name === name) ?? null;
@@ -431,6 +522,7 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
 
                     const err = Error(`${this} has no app to be activated after ${source}.`);
                     this.emit('noappactivated', { error: err });
+                    this.diagnose({ app: null, decision: 'no-app', duration: Date.now() - startedAt });
                 }
 
                 if (!this.#activationArbiter.isLatest(activationToken)) {
@@ -439,6 +531,7 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
                         this.#activationArbiter.latestLabel,
                         name
                     );
+                    this.diagnose({ app: name, decision: 'superseded', duration: Date.now() - startedAt });
                     throw Error(
                         `${this}'s activating ${name} is interrupted by ${this.#activationArbiter.latestLabel}.`
                     );
@@ -449,6 +542,12 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
                         this.debug('The app %s activating is not found.', name);
                         const err = Error(`${this} cannot find app ${name} to be activated.`);
                         this.emit('appactivateerror', { appname: name, error: err });
+                        this.diagnose({
+                            app: name,
+                            decision: 'no-app',
+                            duration: Date.now() - startedAt,
+                            error: err.message,
+                        });
                         throw err;
                     } else {
                         // Already notified above; resolve without mounting.
@@ -469,10 +568,22 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
                         }
 
                         this.emit('appactivated', { appname: appToBeActivated.name });
+                        this.diagnose({
+                            app: appToBeActivated.name,
+                            decision: 'activated',
+                            duration: Date.now() - startedAt,
+                        });
                         return appToBeActivated;
                     },
                     err => {
                         this.debug('The app %s fails to start.', name);
+
+                        this.diagnose({
+                            app: appToBeActivated.name,
+                            decision: this.#activationArbiter.isLatest(activationToken) ? 'failed' : 'superseded',
+                            duration: Date.now() - startedAt,
+                            error: err instanceof Error ? err.message : String(err),
+                        });
 
                         if (this.#activationArbiter.isLatest(activationToken)) {
                             this.emit('appactivateerror', { appname: appToBeActivated.name, error: err });
