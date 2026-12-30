@@ -31,3 +31,4 @@
 | [0025](0025-esm-in-sandbox.md)                     | 沙箱里的 ES 模块         | Accepted                     |
 | [0026](0026-container-diagnostics.md)              | 容器的决策可诊断         | Accepted                     |
 | [0027](0027-shared-dependencies.md)                | 共享依赖                 | Accepted                     |
+| [0028](0028-app-hub.md)                          | 应用之间的信道           | Accepted                     |

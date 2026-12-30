@@ -3,6 +3,7 @@ import { AsyncSeriesBailHook } from './tapable/index';
 import { setupAppLoadAtomic } from './load-atomic';
 import { getUniversalDevTool } from './DevTool';
 import { createClaimArbiter } from './utils/ActivationArbiter';
+import { createHub, type Hub } from './utils/hub';
 import type { RouterNavigation } from './router/types';
 import type { AppDirective } from './AppDirective';
 import { App, AppAPI, AppState } from './App';
@@ -41,6 +42,8 @@ export interface ContainerEvent {
  * How many decisions a container remembers.
  */
 const DECISIONS_LIMIT = 20;
+
+const HUB_PLUGIN_NAME = 'Hub';
 
 interface ContainerBaseOptions {
     name: string;
@@ -153,6 +156,8 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
      */
     #decisions: DecisionRecord[] = [];
 
+    #hub: Hub | null = null;
+
     #destroying = false;
     #destroyed = false;
 
@@ -254,6 +259,17 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
      */
     protected get appsOtherThanAPI(): readonly App<AppAdditionalOptions, unknown>[] {
         return Object.freeze([...this.#apps]);
+    }
+
+    /**
+     * The hub the apps of this container talk through.
+     *
+     * Every app gets its own view of it: it can send and receive, every
+     * message says who sent it, and an app that is unloaded stops receiving.
+     */
+    public get hub(): Hub {
+        this.#hub ??= createHub();
+        return this.#hub;
     }
 
     /**
@@ -421,6 +437,22 @@ export abstract class Container<ContainerAdditionalOptions, AppAdditionalOptions
                     for (const [name, plugin] of [...plugins, ...internalPlugins]) {
                         plugin({ app: app.api, debug: baseDebugger.extend(`${name}(${app.name})`) });
                     }
+
+                    // The app talks to the other apps through the hub.
+                    app.hooks.resolveEnvVariables.tap(
+                        HUB_PLUGIN_NAME,
+                        (env: Record<string, unknown>): Record<string, unknown> => {
+                            return {
+                                ...env,
+                                hub: this.hub.as(app.name),
+                            };
+                        }
+                    );
+
+                    app.hooks.afterunload.tap(HUB_PLUGIN_NAME, (): void => {
+                        // The app is gone: it stops sending and receiving.
+                        this.hub.release(app.name);
+                    });
 
                     return app;
                 } catch (error) {
