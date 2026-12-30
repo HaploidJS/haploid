@@ -56,4 +56,6 @@ export type { GlobalExportResolver } from './GlobalExportResolver';
 
 export { registerWebComponents } from './web-components';
 export type { ContainerDiagnostics, Decision, DecisionRecord } from './Container';
+export { createHub } from './utils/hub';
+export type { Hub, HubChannel, HubMessage } from './utils/hub';
 export type { ParsedAppOptions, AppElement, ContainerElement } from './web-components';
