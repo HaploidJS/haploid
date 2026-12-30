@@ -10,6 +10,7 @@ haploid 的领域语言。写代码、写文档、提 issue 时用这里的词�
 | **应用 API（AppAPI）** | 插件作者能看到的应用的稳定面（只读状态、hooks、load/update、事件），**不含** start/stop/unload | `AppAPI`，见 [ADR-0007](docs/adr/0007-app-api-boundary.md) |
 | **容器（Container）** | 托管一组应用、决定何时激活它们的宿主 | `Container` / `ManualContainer` / `RouterContainer` |
 | **浏览器环境（Chrome）** | 一个应用自己的 window/document 影子层，装着它的 DOM 与脚本 | `Chrome` |
+| **模块转换（ESM transform）** | 把一个 ES 模块转成经典脚本，好让它在 shadow 里同步求值；带 import 的模块拒绝 | `chrome/ESEngine/transformEsm`，见 [ADR-0025](docs/adr/0025-esm-in-sandbox.md) |
 | **生命周期（Lifecycle）** | 应用的 bootstrap/mount/unmount/update 四个阶段及其记录 | `Lifecycle` |
 | **事件总线（EventBus）** | 所有对外事件的唯一出口；吞掉监听器的异常，并把 hooks 桥接成事件 | `utils/EventBus` |
 

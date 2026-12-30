@@ -111,7 +111,36 @@ describe('resolve env from proxy', () => {
 });
 
 describe('ES modules in the sandbox', () => {
-    it('rejects instead of running the module in the host realm', async () => {
+    it('evaluates a module and returns its exports', async () => {
+        const win = new WindowNode('test', {});
+        const engine = createESEngine(true, win);
+
+        const exported = await engine.execScript(
+            new ScriptNode({
+                content: 'export const marker = 1;\nexport function mount() {}',
+                type: 'module',
+            })
+        );
+
+        expect(exported).toMatchObject({ marker: 1, mount: expect.any(Function) });
+    });
+
+    it('keeps the module inside the shadow', async () => {
+        const win = new WindowNode('test', {});
+        const engine = createESEngine(true, win);
+
+        await engine.execScript(
+            new ScriptNode({
+                content: 'window.__SANDBOX_LEAK__ = 1;\nexport const ok = true;',
+                type: 'module',
+            })
+        );
+
+        expect(Reflect.has(window, '__SANDBOX_LEAK__')).toBe(false);
+        expect(Reflect.get(win.node, '__SANDBOX_LEAK__')).toBe(1);
+    });
+
+    it('rejects a module that imports another one', async () => {
         const win = new WindowNode('test', {});
         const engine = createESEngine(true, win);
 
@@ -119,11 +148,11 @@ describe('ES modules in the sandbox', () => {
             Promise.resolve(
                 engine.execScript(
                     new ScriptNode({
-                        src: 'https://example.com/module.mjs',
+                        content: "import a from 'b';\nexport default a;",
                         type: 'module',
                     })
                 )
             )
-        ).rejects.toThrow(/import\(\) runs in the host realm/);
+        ).rejects.toThrow(/cannot be evaluated inside the sandbox/);
     });
 });

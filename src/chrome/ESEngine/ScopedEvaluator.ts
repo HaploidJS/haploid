@@ -125,6 +125,16 @@ export class ScopedEvaluator extends Debugger {
     }
 
     public evaluate(code: string, env?: Record<string, unknown>): void {
+        this.evaluateReturning(code, env);
+    }
+
+    /**
+     * Evaluate the code and return what it returns.
+     *
+     * A module transformed into a classic script ends with a `return` that
+     * carries its exports.
+     */
+    public evaluateReturning<T = unknown>(code: string, env?: Record<string, unknown>): T {
         const envNames = this.patchEnv(env);
 
         const evalString = `
@@ -135,6 +145,6 @@ export class ScopedEvaluator extends Debugger {
 
         this.debug('evalString=%s.', evalString);
 
-        (0, eval)(evalString);
+        return (0, eval)(evalString) as T;
     }
 }
