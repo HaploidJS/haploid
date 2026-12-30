@@ -33,6 +33,13 @@
 - Rollup 输出 `cjs/esm/system/umd` × `dev/min` 共 8 个产物到 `dist/`，同时产出 `types/src` 声明；banner 自动注入 package.json 的 name/version。
 - `src/web-components.ts` 提供 `registerWebComponents()` custom element 封装。
 
+## 发版
+
+流程、前置条件与故障排查见 [`docs/release.md`](./docs/release.md)。要点：`npm run release`
+会 lint、跑完整构建（单测 + E2E）、用 `bumpp` 改版本号与 CHANGELOG、提交
+`release: publish vX.Y.Z` **并打上同名 tag**；随后推 tag、建 **GitHub Release**（发布
+Release 才触发 CI）——CI 用 **Trusted Publishing**（OIDC）发布，仓库里不存 npm token。
+
 ## 提交
 
 - commitlint：conventional，type ∈ `release/perf/ci/feat/fix/docs/style/refactor/test/revert/chore`，subject 至少 10 个字符。
