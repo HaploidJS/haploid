@@ -50,5 +50,6 @@ haploid 的领域语言。写代码、写文档、提 issue 时用这里的词�
 | **全局补丁（global patch）** | haploid 对宿主 window/history 的一次改动，登记了安装与卸载方式 | `utils/globalPatches`，见 [ADR-0008](docs/adr/0008-global-keys-and-router-dispose.md) |
 | **宿主资源（host resource）** | 一个 app 在宿主 window 上占着的定时器、XHR、observer、abort controller；销毁时统一释放 | `chrome/BOM/HostResources`，见 [ADR-0023](docs/adr/0023-host-resources.md) |
 | **决策（decision）** | 容器对"激活哪个应用"给出的结论：activated / no-app / vetoed / redirected / superseded / failed | `Container.diagnostics`，见 [ADR-0026](docs/adr/0026-container-diagnostics.md) |
+| **共享依赖（shared dependency）** | 宿主声明、整个宿主只加载一次的依赖；按 `{ src, global }` 描述，应用通过 `require` 拿到 | `utils/sharedDependencies`，见 [ADR-0027](docs/adr/0027-shared-dependencies.md) |
 | **资产（assets）** | 一个应用的脚本与样式 | `AssetsMap` |
 | **入口（entry）** | 应用的资源入口：URL、HTML、JS、JSON | `AppEntry` |
