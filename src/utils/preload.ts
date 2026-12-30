@@ -4,6 +4,8 @@ export type PreloadSetting =
     | {
           expire?: number;
           max?: number;
+          /** Weight convergence coefficient; smaller converges faster. */
+          factor?: number;
           top?: number;
           onExceed?: (key: string) => void;
       };
